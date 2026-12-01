@@ -30,6 +30,28 @@ public static class DependencyInjection
                 options.Secret = section["Secret"] ?? options.Secret;
                 options.Issuer = section["Issuer"] ?? options.Issuer;
                 options.Audience = section["Audience"] ?? options.Audience;
+                if (int.TryParse(section["ExpiryMinutes"], out var expiryMinutes) && expiryMinutes > 0)
+                {
+                    options.ExpiryMinutes = expiryMinutes;
+                }
+                if (int.TryParse(section["RefreshTokenExpiryDays"], out var refreshDays) && refreshDays > 0)
+                {
+                    options.RefreshTokenExpiryDays = refreshDays;
+                }
+                if (int.TryParse(section["AbsoluteSessionExpiryDays"], out var absoluteDays) && absoluteDays > 0)
+                {
+                    options.AbsoluteSessionExpiryDays = absoluteDays;
+                }
+            }
+        });
+
+        services.Configure<CsrfSettings>(options =>
+        {
+            var section = configuration.GetSection(CsrfSettings.SectionName);
+            if (section.Exists())
+            {
+                options.Secret = section["Secret"] ?? options.Secret;
+                options.PreviousSecret = section["PreviousSecret"];
             }
         });
 
@@ -61,6 +83,8 @@ public static class DependencyInjection
         services.AddScoped<IAppointmentRepository, AppointmentRepository>();
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
         services.AddSingleton<IJwtTokenGenerator, JwtTokenGenerator>();
+        services.AddSingleton<ICsrfTokenService, HmacCsrfTokenService>();
+        services.AddScoped<ITokenRevocationService, SqlTokenRevocationService>();
         services.AddSingleton<IEmailTemplateService, EmailTemplateService>();
         services.AddScoped<IEmailService, EmailService>();
         services.AddHttpContextAccessor();

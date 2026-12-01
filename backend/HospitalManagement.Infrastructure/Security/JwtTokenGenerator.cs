@@ -19,7 +19,13 @@ public class JwtTokenGenerator : IJwtTokenGenerator
         _jwtSettings = jwtSettings.Value;
     }
 
-    public string GenerateToken(User user)
+    public int AccessTokenExpiryMinutes => _jwtSettings.ExpiryMinutes;
+    public int RefreshTokenExpiryDays => _jwtSettings.RefreshTokenExpiryDays;
+    public int AbsoluteSessionExpiryDays => _jwtSettings.AbsoluteSessionExpiryDays;
+
+    public string GenerateToken(User user) => GenerateToken(user, sessionId: null);
+
+    public string GenerateToken(User user, string? sessionId)
     {
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtSettings.Secret));
         var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
@@ -38,6 +44,11 @@ public class JwtTokenGenerator : IJwtTokenGenerator
             new Claim("HierarchyLevel", level.ToString()),
             new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
         };
+
+        if (!string.IsNullOrWhiteSpace(sessionId))
+        {
+            claims.Add(new Claim(JwtRegisteredClaimNames.Sid, sessionId));
+        }
 
         if (user.Role?.RolePermissions != null && user.Role.RolePermissions.Any())
         {

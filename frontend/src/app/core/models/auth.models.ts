@@ -68,8 +68,8 @@ export function formatRoleDisplay(
 }
 
 export interface AuthResponse {
-  token: string;
-  refreshToken: string;
+  token?: string;
+  refreshToken?: string;
   expiresAt: string;
   user: UserDto;
 }

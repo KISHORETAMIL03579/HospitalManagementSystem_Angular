@@ -44,9 +44,13 @@ export const STAFF_ROLES = [
 
 export const ADMIN_ROLES = [UserRole.Admin, UserRole.HospitalManager];
 
-export const roleGuard: CanActivateFn = (route: ActivatedRouteSnapshot) => {
+export const roleGuard: CanActivateFn = async (
+  route: ActivatedRouteSnapshot,
+) => {
   const authService = inject(AuthService);
   const router = inject(Router);
+
+  await authService.hydrateSession();
 
   if (!authService.isAuthenticated()) {
     return router.createUrlTree(["/login"]);

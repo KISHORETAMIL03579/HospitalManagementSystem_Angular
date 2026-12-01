@@ -49,6 +49,37 @@ public class UserRepository : IUserRepository
             .FirstOrDefaultAsync(u => u.RefreshToken == refreshToken && u.IsActive, cancellationToken);
     }
 
+    public async Task<bool> TryRotateRefreshTokenAsync(
+        int userId,
+        string expectedTokenHash,
+        string newTokenHash,
+        DateTime newExpiryUtc,
+        CancellationToken cancellationToken = default)
+    {
+        var now = DateTime.UtcNow;
+        var updated = await _context.Users
+            .Where(u => u.UserId == userId
+                && u.IsActive
+                && u.RefreshToken == expectedTokenHash
+                && u.RefreshTokenExpiryTime > now)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(u => u.RefreshToken, newTokenHash)
+                .SetProperty(u => u.RefreshTokenExpiryTime, newExpiryUtc),
+                cancellationToken);
+
+        return updated == 1;
+    }
+
+    public async Task RevokeRefreshTokenAsync(int userId, CancellationToken cancellationToken = default)
+    {
+        await _context.Users
+            .Where(u => u.UserId == userId)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(u => u.RefreshToken, (string?)null)
+                .SetProperty(u => u.RefreshTokenExpiryTime, (DateTime?)null),
+                cancellationToken);
+    }
+
     public async Task<bool> ExistsByEmailAsync(string email, CancellationToken cancellationToken = default)
     {
         var normalized = email.Trim().ToLower();

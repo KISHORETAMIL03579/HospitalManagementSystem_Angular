@@ -41,7 +41,13 @@ public class AuthorizationAuditTests
         _appointmentsLoggerMock = new Mock<ILogger<AppointmentsController>>();
         _adminUsersController = new AdminUsersController(_adminUserServiceMock.Object, _adminUsersLoggerMock.Object);
         _staffRegistrationController = new StaffRegistrationController(_staffRegistrationServiceMock.Object, _staffRegLoggerMock.Object);
-        _authController = new AuthController(_authServiceMock.Object, _authLoggerMock.Object);
+        _authController = new AuthController(
+            _authServiceMock.Object,
+            _authLoggerMock.Object,
+            Microsoft.Extensions.Options.Options.Create(new HospitalManagement.Application.Common.Security.JwtSettings
+            {
+                Secret = "CareFlow_Test_Secret_Key_2026_AtLeast_32_Bytes!!"
+            }));
         _appointmentsController = new AppointmentsController(_appointmentServiceMock.Object, _appointmentsLoggerMock.Object);
     }
 
@@ -328,5 +334,124 @@ public class AuthorizationAuditTests
         Assert.NotNull(meMethod?.GetCustomAttribute<AuthorizeAttribute>());
         Assert.NotNull(profileMethod?.GetCustomAttribute<AuthorizeAttribute>());
         Assert.NotNull(passMethod?.GetCustomAttribute<AuthorizeAttribute>());
+    }
+
+    [Fact]
+    public async Task AuthController_LoginInCookieMode_SetsHttpOnlyCookiesAndOmitsTokensFromJson()
+    {
+        var httpContext = new DefaultHttpContext();
+        httpContext.Request.Headers[HospitalManagement.Api.Middleware.AuthSecurityDefaults.AuthModeHeader] = "cookie";
+        _authController.ControllerContext = new ControllerContext { HttpContext = httpContext };
+
+        _authServiceMock.Setup(s => s.LoginAsync(It.IsAny<LoginRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AuthResponse
+            {
+                Token = "jwt-secret-value",
+                RefreshToken = "refresh-secret-value",
+                ExpiresAt = DateTime.UtcNow.AddMinutes(15),
+                User = new UserDto { UserId = 1, Username = "admin", Role = HospitalManagement.Domain.Enums.UserRole.Admin }
+            });
+
+        var result = await _authController.Login(new LoginRequest { UsernameOrEmail = "admin", Password = "Admin123!" }, CancellationToken.None);
+
+        var okResult = Assert.IsType<OkObjectResult>(result);
+        var payload = Assert.IsType<AuthResponse>(okResult.Value);
+        Assert.Equal(string.Empty, payload.Token);
+        Assert.Equal(string.Empty, payload.RefreshToken);
+
+        var setCookieHeaders = httpContext.Response.Headers.SetCookie.ToString();
+        Assert.Contains("hms_access_token=jwt-secret-value", setCookieHeaders);
+        Assert.Contains("hms_refresh_token=refresh-secret-value", setCookieHeaders);
+        Assert.Contains("XSRF-TOKEN=", setCookieHeaders);
+        Assert.Contains("httponly", setCookieHeaders, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task AuthController_LoginInCookieMode_WithProductionCookieSettings_EnforcesSecureCookies()
+    {
+        var controller = new AuthController(
+            _authServiceMock.Object,
+            _authLoggerMock.Object,
+            jwtSettings: Microsoft.Extensions.Options.Options.Create(new HospitalManagement.Application.Common.Security.JwtSettings
+            {
+                Secret = "CareFlow_Test_Secret_Key_2026_AtLeast_32_Bytes!!"
+            }),
+            cookieSettings: Microsoft.Extensions.Options.Options.Create(new HospitalManagement.Api.Middleware.CookieSettings
+            {
+                RequireSecure = true,
+                SameSite = "Strict"
+            }));
+
+        var httpContext = new DefaultHttpContext();
+        httpContext.Request.Headers[HospitalManagement.Api.Middleware.AuthSecurityDefaults.AuthModeHeader] = "cookie";
+        controller.ControllerContext = new ControllerContext { HttpContext = httpContext };
+
+        _authServiceMock.Setup(s => s.LoginAsync(It.IsAny<LoginRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AuthResponse
+            {
+                Token = "prod-jwt",
+                RefreshToken = "prod-refresh",
+                ExpiresAt = DateTime.UtcNow.AddMinutes(15),
+                User = new UserDto { UserId = 1, Username = "admin", Role = HospitalManagement.Domain.Enums.UserRole.Admin }
+            });
+
+        var result = await controller.Login(new LoginRequest { UsernameOrEmail = "admin", Password = "Admin123!" }, CancellationToken.None);
+        Assert.IsType<OkObjectResult>(result);
+
+        var setCookieHeaders = httpContext.Response.Headers.SetCookie.ToString();
+        Assert.Contains("secure", setCookieHeaders, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("samesite=strict", setCookieHeaders, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task AuthController_RefreshInCookieMode_PreservesValidSessionBoundCsrfCookie()
+    {
+        var csrfService = new HospitalManagement.Infrastructure.Security.HmacCsrfTokenService(
+            Microsoft.Extensions.Options.Options.Create(new HospitalManagement.Application.Common.Security.JwtSettings
+            {
+                Secret = "CareFlow_Test_Secret_Key_2026_AtLeast_32_Bytes!!"
+            }));
+
+        var controller = new AuthController(
+            _authServiceMock.Object,
+            _authLoggerMock.Object,
+            csrfTokenService: csrfService);
+
+        var sessionId = "session123456";
+        var existingCsrf = csrfService.GenerateSessionToken(sessionId);
+
+        var httpContext = new DefaultHttpContext();
+        httpContext.Request.Headers[HospitalManagement.Api.Middleware.AuthSecurityDefaults.AuthModeHeader] = "cookie";
+        httpContext.Request.Headers.Cookie = $"{HospitalManagement.Api.Middleware.AuthSecurityDefaults.RefreshTokenCookie}=rt1; {HospitalManagement.Api.Middleware.AuthSecurityDefaults.XsrfCookie}={existingCsrf}";
+        controller.ControllerContext = new ControllerContext { HttpContext = httpContext };
+
+        _authServiceMock.Setup(s => s.RefreshTokenAsync("rt1", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AuthResponse
+            {
+                Token = "new-jwt",
+                RefreshToken = "rt2",
+                ExpiresAt = DateTime.UtcNow.AddMinutes(15),
+                SessionId = sessionId,
+                User = new UserDto { UserId = 1, Username = "admin", Role = HospitalManagement.Domain.Enums.UserRole.Admin }
+            });
+
+        var result = await controller.RefreshToken(CancellationToken.None);
+        Assert.IsType<OkObjectResult>(result);
+
+        var setCookieHeaders = httpContext.Response.Headers.SetCookie.ToString();
+        Assert.Contains("hms_access_token=new-jwt", setCookieHeaders);
+        Assert.Contains("hms_refresh_token=rt2", setCookieHeaders);
+        Assert.DoesNotContain("XSRF-TOKEN=", setCookieHeaders);
+    }
+
+    [Fact]
+    public async Task DbInitializer_SeedAsync_WhenNotDevelopment_ThrowsInvalidOperationException()
+    {
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            HospitalManagement.Infrastructure.Persistence.DbInitializer.SeedAsync(
+                null!,
+                null!,
+                Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance,
+                isDevelopment: false));
     }
 }

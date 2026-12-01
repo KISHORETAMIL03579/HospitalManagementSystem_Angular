@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text;
 using FluentValidation;
 using HospitalManagement.Application.Auth.DTOs;
 using HospitalManagement.Application.Auth.Interfaces;
@@ -20,6 +21,7 @@ public class AuthService : IAuthService
     private readonly IValidator<RegisterUserRequest> _registerValidator;
     private readonly ILogger<AuthService>? _logger;
     private readonly HospitalManagement.Application.Common.Audit.IAuditService? _auditService;
+    private readonly ITokenRevocationService? _tokenRevocationService;
 
     public AuthService(
         IUserRepository userRepository,
@@ -29,7 +31,8 @@ public class AuthService : IAuthService
         IValidator<LoginRequest> loginValidator,
         IValidator<RegisterUserRequest> registerValidator,
         ILogger<AuthService>? logger = null,
-        HospitalManagement.Application.Common.Audit.IAuditService? auditService = null)
+        HospitalManagement.Application.Common.Audit.IAuditService? auditService = null,
+        ITokenRevocationService? tokenRevocationService = null)
     {
         _userRepository = userRepository;
         _passwordHasher = passwordHasher;
@@ -39,7 +42,12 @@ public class AuthService : IAuthService
         _registerValidator = registerValidator;
         _logger = logger;
         _auditService = auditService;
+        _tokenRevocationService = tokenRevocationService;
     }
+
+    private int AccessExpiryMinutes => _jwtTokenGenerator.AccessTokenExpiryMinutes > 0 ? _jwtTokenGenerator.AccessTokenExpiryMinutes : 15;
+    private int RefreshExpiryDays => _jwtTokenGenerator.RefreshTokenExpiryDays > 0 ? _jwtTokenGenerator.RefreshTokenExpiryDays : 7;
+    private int AbsoluteSessionExpiryDays => _jwtTokenGenerator.AbsoluteSessionExpiryDays > 0 ? _jwtTokenGenerator.AbsoluteSessionExpiryDays : 30;
 
     public async Task<AuthResponse> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default)
     {
@@ -83,10 +91,18 @@ public class AuthService : IAuthService
         }
 
         user.LastLoginAt = DateTime.UtcNow;
-        user.RefreshToken = _jwtTokenGenerator.GenerateRefreshToken();
-        user.RefreshTokenExpiryTime = DateTime.UtcNow.AddDays(7);
+        var rawRefreshToken = IssueNewRefreshToken(user);
 
         await _userRepository.UpdateAsync(user, cancellationToken);
+
+        var sessionId = _tokenRevocationService is not null
+            ? await _tokenRevocationService.CreateSessionAsync(
+                user.UserId,
+                user.RefreshToken!,
+                user.RefreshTokenExpiryTime!.Value,
+                DateTime.UtcNow.AddDays(AbsoluteSessionExpiryDays),
+                cancellationToken)
+            : Guid.NewGuid().ToString("N");
 
         if (_auditService is not null)
         {
@@ -101,15 +117,7 @@ public class AuthService : IAuthService
                 cancellationToken: cancellationToken);
         }
 
-        var token = _jwtTokenGenerator.GenerateToken(user);
-
-        return new AuthResponse
-        {
-            Token = token,
-            RefreshToken = user.RefreshToken,
-            ExpiresAt = DateTime.UtcNow.AddMinutes(120),
-            User = MapToUserDto(user)
-        };
+        return BuildAuthResponse(user, rawRefreshToken, sessionId);
     }
 
     public async Task<AuthResponse> RegisterAsync(RegisterUserRequest request, CancellationToken cancellationToken = default)
@@ -189,10 +197,18 @@ public class AuthService : IAuthService
             IsActive = true
         };
 
-        user.RefreshToken = _jwtTokenGenerator.GenerateRefreshToken();
-        user.RefreshTokenExpiryTime = DateTime.UtcNow.AddDays(7);
+        var rawRefreshToken = IssueNewRefreshToken(user);
 
         await _userRepository.AddAsync(user, cancellationToken);
+
+        var sessionId = _tokenRevocationService is not null
+            ? await _tokenRevocationService.CreateSessionAsync(
+                user.UserId,
+                user.RefreshToken!,
+                user.RefreshTokenExpiryTime!.Value,
+                DateTime.UtcNow.AddDays(AbsoluteSessionExpiryDays),
+                cancellationToken)
+            : Guid.NewGuid().ToString("N");
 
         // Mark Invitation Code as Used once
         await _userRepository.MarkInvitationAsUsedAsync(invitation.InvitationCodeId, user.UserId, cancellationToken);
@@ -215,15 +231,7 @@ public class AuthService : IAuthService
                 cancellationToken: cancellationToken);
         }
 
-        var token = _jwtTokenGenerator.GenerateToken(user);
-
-        return new AuthResponse
-        {
-            Token = token,
-            RefreshToken = user.RefreshToken,
-            ExpiresAt = DateTime.UtcNow.AddMinutes(120),
-            User = MapToUserDto(user)
-        };
+        return BuildAuthResponse(user, rawRefreshToken, sessionId);
     }
 
     // WORKFLOW 1: FORGOT PASSWORD & SECURE TOKEN RESET
@@ -303,6 +311,10 @@ public class AuthService : IAuthService
 
         await _userRepository.UpdateAsync(user, cancellationToken);
         await _userRepository.MarkPasswordResetTokenAsUsedAsync(validTokens.PasswordResetTokenId, cancellationToken);
+        if (_tokenRevocationService is not null)
+        {
+            await _tokenRevocationService.RevokeAllUserSessionsAsync(user.UserId, cancellationToken);
+        }
 
         _logger?.LogInformation("SECURITY AUDIT: Password reset successfully completed for user '{Email}'. Active refresh sessions revoked.", user.Email);
         return true;
@@ -310,25 +322,179 @@ public class AuthService : IAuthService
 
     public async Task<AuthResponse> RefreshTokenAsync(string refreshToken, CancellationToken cancellationToken = default)
     {
-        var user = await _userRepository.GetByRefreshTokenAsync(refreshToken, cancellationToken);
-        if (user is null || user.RefreshTokenExpiryTime <= DateTime.UtcNow || !user.IsActive)
+        if (string.IsNullOrWhiteSpace(refreshToken))
         {
+            throw new UnauthorizedAccessException("Refresh token is missing.");
+        }
+
+        var tokenHash = HashRefreshToken(refreshToken);
+        var user = await _userRepository.GetByRefreshTokenAsync(tokenHash, cancellationToken);
+
+        if (user is null)
+        {
+            if (_tokenRevocationService is not null)
+            {
+                var match = await _tokenRevocationService.ConsumeRotatedRefreshTokenAsync(tokenHash, cancellationToken);
+                if (match is not null)
+                {
+                    await _userRepository.RevokeRefreshTokenAsync(match.UserId, cancellationToken);
+                    if (!string.IsNullOrWhiteSpace(match.SessionId))
+                    {
+                        await _tokenRevocationService.RevokeSessionAsync(match.SessionId, cancellationToken);
+                    }
+                    else
+                    {
+                        await _tokenRevocationService.RevokeAllUserSessionsAsync(match.UserId, cancellationToken);
+                    }
+
+                    var compromisedUser = await _userRepository.GetTrackedByIdAsync(match.UserId, cancellationToken);
+                    _logger?.LogWarning(
+                        "SECURITY ALERT: Rotated refresh token reuse detected for userId '{UserId}' (session '{SessionId}'). Affected session revoked.",
+                        match.UserId,
+                        match.SessionId ?? "unknown");
+
+                    if (_auditService is not null)
+                    {
+                        await _auditService.LogAsync(
+                            action: "REFRESH_TOKEN_REUSE_DETECTED",
+                            entityName: "User",
+                            entityId: match.UserId.ToString(),
+                            details: $"Rotated refresh token reuse detected for user '{compromisedUser?.Username ?? match.UserId.ToString()}' (session '{match.SessionId ?? "unknown"}'). Session revoked.",
+                            userId: match.UserId,
+                            username: compromisedUser?.Username,
+                            cancellationToken: cancellationToken);
+                    }
+                }
+            }
+
             throw new UnauthorizedAccessException("Invalid or expired refresh token.");
         }
 
-        user.RefreshToken = _jwtTokenGenerator.GenerateRefreshToken();
-        user.RefreshTokenExpiryTime = DateTime.UtcNow.AddDays(7);
-        await _userRepository.UpdateAsync(user, cancellationToken);
-
-        var token = _jwtTokenGenerator.GenerateToken(user);
-
-        return new AuthResponse
+        if (user.RefreshTokenExpiryTime <= DateTime.UtcNow || !user.IsActive)
         {
-            Token = token,
-            RefreshToken = user.RefreshToken,
-            ExpiresAt = DateTime.UtcNow.AddMinutes(120),
-            User = MapToUserDto(user)
-        };
+            await _userRepository.RevokeRefreshTokenAsync(user.UserId, cancellationToken);
+            if (_tokenRevocationService is not null)
+            {
+                await _tokenRevocationService.RevokeAllUserSessionsAsync(user.UserId, cancellationToken);
+            }
+            throw new UnauthorizedAccessException("Invalid or expired refresh token.");
+        }
+
+        var previousExpiry = user.RefreshTokenExpiryTime ?? DateTime.UtcNow.AddDays(RefreshExpiryDays);
+        var newRawRefreshToken = _jwtTokenGenerator.GenerateRefreshToken();
+        var newTokenHash = HashRefreshToken(newRawRefreshToken);
+        var newExpiry = DateTime.UtcNow.AddDays(RefreshExpiryDays);
+
+        // Atomic compare-and-swap prevents concurrent double-spend of a single refresh token.
+        var swapped = await _userRepository.TryRotateRefreshTokenAsync(
+            user.UserId,
+            tokenHash,
+            newTokenHash,
+            newExpiry,
+            cancellationToken);
+
+        if (!swapped)
+        {
+            await _userRepository.RevokeRefreshTokenAsync(user.UserId, cancellationToken);
+            if (_tokenRevocationService is not null)
+            {
+                await _tokenRevocationService.RevokeAllUserSessionsAsync(user.UserId, cancellationToken);
+            }
+
+            if (_auditService is not null)
+            {
+                await _auditService.LogAsync(
+                    action: "REFRESH_TOKEN_CONCURRENT_REUSE_DETECTED",
+                    entityName: "User",
+                    entityId: user.UserId.ToString(),
+                    details: $"Concurrent or stale refresh token reuse detected for user '{user.Username}'. Active refresh session revoked.",
+                    userId: user.UserId,
+                    username: user.Username,
+                    cancellationToken: cancellationToken);
+            }
+
+            throw new UnauthorizedAccessException("Invalid or expired refresh token.");
+        }
+
+        string? sessionId = null;
+        if (_tokenRevocationService is not null)
+        {
+            sessionId = await _tokenRevocationService.RotateSessionAsync(
+                user.UserId,
+                tokenHash,
+                newTokenHash,
+                newExpiry,
+                cancellationToken);
+
+            if (string.IsNullOrWhiteSpace(sessionId))
+            {
+                await _userRepository.RevokeRefreshTokenAsync(user.UserId, cancellationToken);
+                throw new UnauthorizedAccessException("Session has expired. Please sign in again.");
+            }
+
+            await _tokenRevocationService.RecordRotatedRefreshTokenAsync(
+                tokenHash,
+                user.UserId,
+                previousExpiry,
+                sessionId,
+                cancellationToken);
+        }
+
+        return BuildAuthResponse(user, newRawRefreshToken, sessionId);
+    }
+
+    public async Task LogoutAsync(
+        int? userId,
+        string? refreshToken,
+        string? accessTokenJti = null,
+        DateTime? accessTokenExpiresAtUtc = null,
+        string? sessionId = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (!string.IsNullOrWhiteSpace(accessTokenJti) && _tokenRevocationService is not null)
+        {
+            await _tokenRevocationService.RevokeAccessTokenAsync(
+                accessTokenJti,
+                accessTokenExpiresAtUtc ?? DateTime.UtcNow.AddMinutes(AccessExpiryMinutes),
+                userId,
+                cancellationToken);
+        }
+
+        if (!string.IsNullOrWhiteSpace(sessionId) && _tokenRevocationService is not null)
+        {
+            await _tokenRevocationService.RevokeSessionAsync(sessionId, cancellationToken);
+        }
+
+        User? user = null;
+        if (userId.HasValue)
+        {
+            user = await _userRepository.GetTrackedByIdAsync(userId.Value, cancellationToken);
+        }
+        else if (!string.IsNullOrWhiteSpace(refreshToken))
+        {
+            user = await _userRepository.GetByRefreshTokenAsync(HashRefreshToken(refreshToken), cancellationToken);
+        }
+
+        if (user is not null)
+        {
+            await _userRepository.RevokeRefreshTokenAsync(user.UserId, cancellationToken);
+            if (_tokenRevocationService is not null && string.IsNullOrWhiteSpace(sessionId))
+            {
+                await _tokenRevocationService.RevokeAllUserSessionsAsync(user.UserId, cancellationToken);
+            }
+
+            if (_auditService is not null)
+            {
+                await _auditService.LogAsync(
+                    action: "LOGOUT",
+                    entityName: "User",
+                    entityId: user.UserId.ToString(),
+                    details: $"User '{user.Username}' logged out and session tokens were revoked.",
+                    userId: user.UserId,
+                    username: user.Username,
+                    cancellationToken: cancellationToken);
+            }
+        }
     }
 
     public async Task<UserDto?> GetCurrentUserAsync(int userId, CancellationToken cancellationToken = default)
@@ -385,7 +551,13 @@ public class AuthService : IAuthService
         }
 
         user.PasswordHash = _passwordHasher.HashPassword(request.NewPassword);
+        user.RefreshToken = null;
+        user.RefreshTokenExpiryTime = null;
         await _userRepository.UpdateAsync(user, cancellationToken);
+        if (_tokenRevocationService is not null)
+        {
+            await _tokenRevocationService.RevokeAllUserSessionsAsync(user.UserId, cancellationToken);
+        }
         return true;
     }
 
@@ -401,6 +573,32 @@ public class AuthService : IAuthService
             ParentRoleId = r.ParentRoleId,
             Permissions = r.RolePermissions.Select(rp => rp.Permission.Name).ToList()
         });
+    }
+
+    private string IssueNewRefreshToken(User user)
+    {
+        var rawRefreshToken = _jwtTokenGenerator.GenerateRefreshToken();
+        user.RefreshToken = HashRefreshToken(rawRefreshToken);
+        user.RefreshTokenExpiryTime = DateTime.UtcNow.AddDays(RefreshExpiryDays);
+        return rawRefreshToken;
+    }
+
+    private AuthResponse BuildAuthResponse(User user, string rawRefreshToken, string? sessionId = null)
+    {
+        return new AuthResponse
+        {
+            Token = _jwtTokenGenerator.GenerateToken(user, sessionId),
+            RefreshToken = rawRefreshToken,
+            ExpiresAt = DateTime.UtcNow.AddMinutes(AccessExpiryMinutes),
+            User = MapToUserDto(user),
+            SessionId = sessionId
+        };
+    }
+
+    private static string HashRefreshToken(string refreshToken)
+    {
+        var hashBytes = SHA256.HashData(Encoding.UTF8.GetBytes(refreshToken));
+        return Convert.ToHexString(hashBytes);
     }
 
     private static UserDto MapToUserDto(User u)

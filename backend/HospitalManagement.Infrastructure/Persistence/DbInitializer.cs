@@ -9,8 +9,19 @@ namespace HospitalManagement.Infrastructure.Persistence;
 
 public static class DbInitializer
 {
-    public static async Task SeedAsync(HospitalDbContext context, IPasswordHasher passwordHasher, ILogger logger)
+    public static async Task SeedAsync(
+        HospitalDbContext context,
+        IPasswordHasher passwordHasher,
+        ILogger logger,
+        bool isDevelopment = false)
     {
+        var envName = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT");
+        if (!isDevelopment || !string.Equals(envName, "Development", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException(
+                "DbInitializer.SeedAsync performs destructive seeding and is strictly restricted to Development environments.");
+        }
+
         logger.LogInformation("Checking database schema and preparing clean seed data...");
 
         // Ensure newly added schema columns exist in existing database tables
@@ -159,11 +170,13 @@ public static class DbInitializer
             logger.LogWarning(ex, "Schema alignment check encountered non-critical error.");
         }
 
-        // Clean purge of all existing database data to ensure pristine seeding
-        try
+        // Clean purge of existing database data when re-seeding a non-empty development database
+        if (await context.Roles.AnyAsync() || await context.Users.AnyAsync())
         {
-            logger.LogInformation("Purging existing database records across all tables...");
-            await context.Database.ExecuteSqlRawAsync(@"
+            try
+            {
+                logger.LogInformation("Purging existing database records across all tables...");
+                await context.Database.ExecuteSqlRawAsync(@"
                 DELETE FROM EmailLogs;
                 DELETE FROM StaffRegistrationRequests;
                 DELETE FROM Appointments;
@@ -196,11 +209,12 @@ public static class DbInitializer
                 DBCC CHECKIDENT ('Permissions', RESEED, 0);
                 DBCC CHECKIDENT ('Roles', RESEED, 0);
             ");
-            logger.LogInformation("All existing tables cleared and identity counters reseeded.");
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "Database table purge completed with warnings.");
+                logger.LogInformation("All existing tables cleared and identity counters reseeded.");
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Database table purge completed with warnings.");
+            }
         }
 
         // 1. Seed Dynamic Roles

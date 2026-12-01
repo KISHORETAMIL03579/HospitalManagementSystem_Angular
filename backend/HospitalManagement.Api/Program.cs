@@ -1,14 +1,19 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using HospitalManagement.Api.Health;
 using HospitalManagement.Api.Middleware;
 using HospitalManagement.Application;
+using HospitalManagement.Application.Auth.Interfaces;
 using HospitalManagement.Application.Common.Security;
 using HospitalManagement.Infrastructure;
 using HospitalManagement.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using Serilog;
@@ -36,11 +41,56 @@ builder.Services.AddControllers()
     });
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddHostedService<TokenCleanupHostedService>();
 
 // Configure JWT Authentication
-var jwtSecret = builder.Configuration["JwtSettings:Secret"] ?? "CareFlow_Super_Secret_JWT_Signing_Key_2026_Minimum_32_Bytes!";
+const string devJwtPlaceholder = "CareFlow_Super_Secret_JWT_Signing_Key_2026_Minimum_32_Bytes!";
+var configuredJwtSecret = builder.Configuration["JwtSettings:Secret"];
+if (!builder.Environment.IsDevelopment() &&
+    (string.IsNullOrWhiteSpace(configuredJwtSecret) ||
+     Encoding.UTF8.GetByteCount(configuredJwtSecret) < 32 ||
+     string.Equals(configuredJwtSecret, devJwtPlaceholder, StringComparison.Ordinal)))
+{
+    throw new InvalidOperationException(
+        "JwtSettings:Secret must be configured via environment variables or secure secrets storage with at least 32 bytes in non-development environments.");
+}
+
+var jwtSecret = string.IsNullOrWhiteSpace(configuredJwtSecret) ? devJwtPlaceholder : configuredJwtSecret;
 var jwtIssuer = builder.Configuration["JwtSettings:Issuer"] ?? "CareFlowHMS";
 var jwtAudience = builder.Configuration["JwtSettings:Audience"] ?? "CareFlowHMSClient";
+
+var configuredCsrfSecret = builder.Configuration["CsrfSettings:Secret"];
+if (!builder.Environment.IsDevelopment() &&
+    !string.IsNullOrWhiteSpace(configuredCsrfSecret) &&
+    Encoding.UTF8.GetByteCount(configuredCsrfSecret) < 32)
+{
+    throw new InvalidOperationException("CsrfSettings:Secret must be at least 32 bytes when configured.");
+}
+
+var configuredCorsOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+var allowedOrigins = configuredCorsOrigins
+    .Where(o => !string.IsNullOrWhiteSpace(o))
+    .Select(o => o.Trim().TrimEnd('/'))
+    .Distinct(StringComparer.OrdinalIgnoreCase)
+    .ToArray();
+
+if (allowedOrigins.Length == 0 && builder.Environment.IsDevelopment())
+{
+    allowedOrigins = ["http://localhost:5173", "https://localhost:5173", "http://localhost:4200", "https://localhost:4200"];
+}
+
+builder.Services.Configure<CookieSettings>(options =>
+{
+    var section = builder.Configuration.GetSection(CookieSettings.SectionName);
+    options.SameSite = section["SameSite"] ?? "Lax";
+    options.RequireSecure = bool.TryParse(section["RequireSecure"], out var explicitSecure)
+        ? explicitSecure
+        : !builder.Environment.IsDevelopment();
+});
+builder.Services.Configure<CorsSettings>(options =>
+{
+    options.AllowedOrigins = allowedOrigins;
+});
 
 builder.Services.AddAuthentication(options =>
 {
@@ -49,7 +99,7 @@ builder.Services.AddAuthentication(options =>
 })
 .AddJwtBearer(options =>
 {
-    options.RequireHttpsMetadata = false;
+    options.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
     options.SaveToken = true;
     options.TokenValidationParameters = new TokenValidationParameters
     {
@@ -61,6 +111,62 @@ builder.Services.AddAuthentication(options =>
         ValidAudience = jwtAudience,
         ValidateLifetime = true,
         ClockSkew = TimeSpan.Zero
+    };
+
+    options.Events = new JwtBearerEvents
+    {
+        OnMessageReceived = context =>
+        {
+            if (string.IsNullOrEmpty(context.Token) &&
+                !context.Request.Headers.ContainsKey("Authorization") &&
+                context.Request.Cookies.TryGetValue(AuthSecurityDefaults.AccessTokenCookie, out var cookieToken) &&
+                !string.IsNullOrWhiteSpace(cookieToken))
+            {
+                context.Token = cookieToken;
+            }
+
+            return Task.CompletedTask;
+        },
+        OnTokenValidated = async context =>
+        {
+            var revocationService = context.HttpContext.RequestServices.GetService<ITokenRevocationService>();
+            var jti = context.Principal?.FindFirst(JwtRegisteredClaimNames.Jti)?.Value;
+            if (revocationService is not null &&
+                !string.IsNullOrWhiteSpace(jti) &&
+                await revocationService.IsAccessTokenRevokedAsync(jti, context.HttpContext.RequestAborted))
+            {
+                context.Fail("Access token has been revoked.");
+                return;
+            }
+
+            var sessionId = context.Principal?.FindFirst(JwtRegisteredClaimNames.Sid)?.Value;
+            if (revocationService is not null)
+            {
+                if (string.IsNullOrWhiteSpace(sessionId))
+                {
+                    context.Fail("Missing session identifier.");
+                    return;
+                }
+
+                if (!await revocationService.IsSessionActiveAsync(sessionId, context.HttpContext.RequestAborted))
+                {
+                    context.Fail("Session has expired or been revoked.");
+                    return;
+                }
+            }
+
+            var userRepository = context.HttpContext.RequestServices.GetService<IUserRepository>();
+            var userIdClaim = context.Principal?.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                ?? context.Principal?.FindFirst(JwtRegisteredClaimNames.Sub)?.Value;
+            if (userRepository is not null && int.TryParse(userIdClaim, out var userId))
+            {
+                var user = await userRepository.GetByIdAsync(userId, context.HttpContext.RequestAborted);
+                if (user is null || !user.IsActive)
+                {
+                    context.Fail("User account is inactive.");
+                }
+            }
+        }
     };
 });
 
@@ -142,30 +248,44 @@ builder.Services.AddSwaggerGen(options =>
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
-// Configure CORS for Frontend Angular app
+if (builder.Environment.IsDevelopment() && string.IsNullOrWhiteSpace(configuredJwtSecret))
+{
+    builder.Services.PostConfigure<JwtSettings>(options =>
+    {
+        if (string.IsNullOrWhiteSpace(options.Secret))
+        {
+            options.Secret = devJwtPlaceholder;
+        }
+    });
+}
+
+// Configure CORS for configured trusted Frontend origins
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowFrontend", policy =>
     {
-        policy.WithOrigins(
-            "http://localhost:5173",
-            "https://localhost:5173",
-            "http://localhost:4200",
-            "https://localhost:4200",
-            "http://localhost:3000",
-            "https://localhost:3000")
-              .AllowAnyHeader()
-              .AllowAnyMethod()
-              .AllowCredentials();
+        if (allowedOrigins.Length > 0)
+        {
+            policy.WithOrigins(allowedOrigins)
+                  .AllowAnyHeader()
+                  .AllowAnyMethod()
+                  .AllowCredentials();
+        }
+        else
+        {
+            policy.SetIsOriginAllowed(_ => false);
+        }
     });
 });
 
 // Configure Rate Limiting for Auth, Admin, and General API Endpoints
 builder.Services.AddRateLimiter(options =>
 {
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
     options.AddFixedWindowLimiter("AuthPolicy", opt =>
     {
-        opt.PermitLimit = 15;
+        opt.PermitLimit = 60;
         opt.Window = TimeSpan.FromMinutes(1);
         opt.QueueLimit = 0;
     });
@@ -183,6 +303,12 @@ builder.Services.AddHealthChecks()
     .AddCheck<DatabaseHealthCheck>("database_sqlserver");
 
 var app = builder.Build();
+
+// Trust TLS-terminating reverse proxy scheme/IP headers when deployed behind a proxy.
+app.UseForwardedHeaders(new ForwardedHeadersOptions
+{
+    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+});
 
 // Phase 9: Security, Observability & Tracing Middleware Pipeline
 app.UseMiddleware<CorrelationIdMiddleware>();
@@ -216,6 +342,7 @@ app.UseCors("AllowFrontend");
 app.UseRateLimiter();
 
 app.UseAuthentication();
+app.UseMiddleware<CsrfProtectionMiddleware>();
 app.UseAuthorization();
 
 var detailedHealthCheckOptions = new HealthCheckOptions
@@ -257,7 +384,7 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions
 app.MapControllers();
 app.MapGet("/", () => Results.Redirect("/swagger")).ExcludeFromDescription();
 
-// Ensure database migration / creation & seed users on startup
+// Ensure EF Core migrations & development-only seed data on startup
 using (var scope = app.Services.CreateScope())
 {
     var services = scope.ServiceProvider;
@@ -267,12 +394,57 @@ using (var scope = app.Services.CreateScope())
         var passwordHasher = services.GetRequiredService<IPasswordHasher>();
         var logger = services.GetRequiredService<ILogger<Program>>();
 
-        dbContext.Database.EnsureCreated();
-        await DbInitializer.SeedAsync(dbContext, passwordHasher, logger);
+        if (dbContext.Database.IsSqlServer() && await dbContext.Database.CanConnectAsync())
+        {
+            var connection = dbContext.Database.GetDbConnection();
+            await connection.OpenAsync();
+            try
+            {
+                using var cmd = connection.CreateCommand();
+                cmd.CommandText = """
+                    SELECT
+                        CASE WHEN OBJECT_ID(N'[dbo].[Users]', N'U') IS NOT NULL THEN 1 ELSE 0 END,
+                        CASE WHEN OBJECT_ID(N'[dbo].[__EFMigrationsHistory]', N'U') IS NOT NULL THEN 1 ELSE 0 END
+                    """;
+                using var reader = await cmd.ExecuteReaderAsync();
+                if (await reader.ReadAsync())
+                {
+                    var hasUsersTable = reader.GetInt32(0) == 1;
+                    var hasMigrationHistory = reader.GetInt32(1) == 1;
+                    if (hasUsersTable && !hasMigrationHistory)
+                    {
+                        await reader.CloseAsync();
+                        if (!app.Environment.IsDevelopment())
+                        {
+                            throw new InvalidOperationException(
+                                "Database has existing tables without __EFMigrationsHistory. Apply EF Core migrations manually before starting in non-development environments.");
+                        }
+
+                        // Transition legacy EnsureCreated() development LocalDB onto tracked EF Core migrations.
+                        await dbContext.Database.EnsureDeletedAsync();
+                    }
+                }
+            }
+            finally
+            {
+                await connection.CloseAsync();
+            }
+        }
+
+        await dbContext.Database.MigrateAsync();
+
+        if (app.Environment.IsDevelopment())
+        {
+            await DbInitializer.SeedAsync(dbContext, passwordHasher, logger, isDevelopment: true);
+        }
     }
     catch (Exception ex)
     {
         Log.Error(ex, "An error occurred while initializing the database.");
+        if (!app.Environment.IsDevelopment())
+        {
+            throw;
+        }
     }
 }
 

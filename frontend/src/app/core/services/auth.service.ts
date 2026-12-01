@@ -1,7 +1,17 @@
 import { Injectable, inject, signal, computed } from "@angular/core";
 import { HttpClient, HttpParams } from "@angular/common/http";
 import { Router } from "@angular/router";
-import { Observable, tap, catchError, throwError, shareReplay } from "rxjs";
+import {
+  Observable,
+  tap,
+  catchError,
+  throwError,
+  shareReplay,
+  finalize,
+  map,
+  of,
+  firstValueFrom,
+} from "rxjs";
 import {
   AuthResponse,
   LoginRequest,
@@ -27,13 +37,17 @@ export class AuthService {
   private router = inject(Router);
   private readonly baseUrl = inject(API_BASE_URL);
 
-  // Signals
-  readonly token = signal<string | null>(this.getInitialToken());
-  readonly currentUser = signal<UserDto | null>(this.getInitialUser());
+  private static readonly COOKIE_MODE_HEADERS = { "X-Auth-Mode": "cookie" };
+
+  // Signals — session state stays strictly in memory (HttpOnly cookies hold credentials)
+  readonly currentUser = signal<UserDto | null>(null);
   readonly isLoading = signal<boolean>(false);
 
-  // Authenticated state is strictly tied to the reactive token signal
-  readonly isAuthenticated = computed(() => !!this.token());
+  // Authenticated state is tied to the server-verified user signal
+  readonly isAuthenticated = computed(() => !!this.currentUser());
+
+  private hydrationPromise: Promise<void> | null = null;
+  private inFlightRefresh$: Observable<boolean> | null = null;
 
   readonly userRoleName = computed(() => {
     const user = this.currentUser();
@@ -65,32 +79,69 @@ export class AuthService {
     );
   });
 
-  constructor() {
-    this.refreshCurrentUser();
+  private purgeLegacyAuthStorage(): void {
+    if (typeof localStorage === "undefined") {
+      return;
+    }
+
+    localStorage.removeItem("hms_token");
+    localStorage.removeItem("hms_refresh_token");
+    localStorage.removeItem("hms_user");
   }
 
-  private getInitialToken(): string | null {
-    try {
-      return localStorage.getItem("hms_token");
-    } catch {
-      return null;
+  hydrateSession(): Promise<void> {
+    if (this.hydrationPromise) {
+      return this.hydrationPromise;
     }
+
+    this.purgeLegacyAuthStorage();
+
+    this.hydrationPromise = (async () => {
+      try {
+        const session = await firstValueFrom(
+          this.http.get<{
+            authenticated: boolean;
+            canRefresh: boolean;
+            user: (UserDto & { isActive?: boolean }) | null;
+          }>(`${this.baseUrl}/auth/session`, { withCredentials: true }),
+        );
+
+        if (
+          session.authenticated &&
+          session.user &&
+          session.user.isActive !== false
+        ) {
+          this.currentUser.set(session.user);
+          return;
+        }
+
+        if (session.canRefresh) {
+          const refreshed = await firstValueFrom(this.refreshSession());
+          if (refreshed) {
+            return;
+          }
+        }
+
+        this.clearSession();
+      } catch {
+        this.clearSession();
+      }
+    })();
+
+    return this.hydrationPromise;
   }
 
-  private getInitialUser(): UserDto | null {
-    try {
-      const stored = localStorage.getItem("hms_user");
-      return stored ? JSON.parse(stored) : null;
-    } catch {
-      return null;
-    }
+  ensureCsrfToken(): Observable<void> {
+    return this.http
+      .get<{ csrfToken: string }>(`${this.baseUrl}/auth/csrf-token`, {
+        withCredentials: true,
+      })
+      .pipe(map(() => void 0));
   }
 
   clearSession(): void {
+    this.purgeLegacyAuthStorage();
     if (typeof localStorage !== "undefined") {
-      localStorage.removeItem("hms_token");
-      localStorage.removeItem("hms_refresh_token");
-      localStorage.removeItem("hms_user");
       for (let i = localStorage.length - 1; i >= 0; i--) {
         const key = localStorage.key(i);
         if (key?.startsWith("careflow_notifications_")) {
@@ -98,7 +149,6 @@ export class AuthService {
         }
       }
     }
-    this.token.set(null);
     this.currentUser.set(null);
     this.roles$ = undefined;
   }
@@ -106,7 +156,7 @@ export class AuthService {
   private canEstablishSession(
     res: AuthResponse | null | undefined,
   ): res is AuthResponse {
-    if (!res?.token || !res?.user) {
+    if (!res?.user) {
       return false;
     }
 
@@ -142,24 +192,12 @@ export class AuthService {
       return false;
     }
 
-    localStorage.setItem("hms_token", res.token);
-    if (res.refreshToken) {
-      localStorage.setItem("hms_refresh_token", res.refreshToken);
-    } else {
-      localStorage.removeItem("hms_refresh_token");
-    }
-    localStorage.setItem("hms_user", JSON.stringify(res.user));
-    this.token.set(res.token);
+    this.purgeLegacyAuthStorage();
     this.currentUser.set(res.user);
     return true;
   }
 
   refreshCurrentUser(): void {
-    const currentToken = this.token();
-    if (!currentToken) {
-      return;
-    }
-
     this.getCurrentUser().subscribe({
       next: (user) => {
         const userRecord = user as UserDto & { isActive?: boolean };
@@ -168,7 +206,6 @@ export class AuthService {
           return;
         }
         this.currentUser.set(user);
-        localStorage.setItem("hms_user", JSON.stringify(user));
       },
       error: (err) => {
         if (err?.status === 401) {
@@ -181,7 +218,10 @@ export class AuthService {
   login(credentials: LoginRequest): Observable<AuthResponse> {
     this.isLoading.set(true);
     return this.http
-      .post<AuthResponse>(`${this.baseUrl}/auth/login`, credentials)
+      .post<AuthResponse>(`${this.baseUrl}/auth/login`, credentials, {
+        headers: AuthService.COOKIE_MODE_HEADERS,
+        withCredentials: true,
+      })
       .pipe(
         tap((res) => {
           this.setSession(res);
@@ -196,7 +236,10 @@ export class AuthService {
 
   register(data: RegisterUserRequest): Observable<AuthResponse> {
     return this.http
-      .post<AuthResponse>(`${this.baseUrl}/auth/register`, data)
+      .post<AuthResponse>(`${this.baseUrl}/auth/register`, data, {
+        headers: AuthService.COOKIE_MODE_HEADERS,
+        withCredentials: true,
+      })
       .pipe(
         tap((res) => {
           this.setSession(res);
@@ -205,7 +248,9 @@ export class AuthService {
   }
 
   getCurrentUser(): Observable<UserDto> {
-    return this.http.get<UserDto>(`${this.baseUrl}/auth/me`);
+    return this.http.get<UserDto>(`${this.baseUrl}/auth/me`, {
+      withCredentials: true,
+    });
   }
 
   private roles$?: Observable<RoleDto[]>;
@@ -219,21 +264,45 @@ export class AuthService {
     return this.roles$;
   }
 
-  refreshToken(refreshToken: string): Observable<AuthResponse> {
-    return this.http.post<AuthResponse>(
-      `${this.baseUrl}/auth/refresh`,
-      JSON.stringify(refreshToken),
-      { headers: { "Content-Type": "application/json" } },
-    );
+  refreshSession(): Observable<boolean> {
+    if (this.inFlightRefresh$) {
+      return this.inFlightRefresh$;
+    }
+
+    this.inFlightRefresh$ = this.http
+      .post<AuthResponse>(
+        `${this.baseUrl}/auth/refresh`,
+        {},
+        {
+          headers: AuthService.COOKIE_MODE_HEADERS,
+          withCredentials: true,
+        },
+      )
+      .pipe(
+        map((res) => this.setSession(res)),
+        catchError(() => {
+          this.clearSession();
+          return of(false);
+        }),
+        finalize(() => {
+          this.inFlightRefresh$ = null;
+        }),
+        shareReplay({ bufferSize: 1, refCount: false }),
+      );
+
+    return this.inFlightRefresh$;
   }
 
   updateProfile(data: UpdateProfileRequest): Observable<UserDto> {
-    return this.http.put<UserDto>(`${this.baseUrl}/auth/profile`, data).pipe(
-      tap((user) => {
-        this.currentUser.set(user);
-        localStorage.setItem("hms_user", JSON.stringify(user));
-      }),
-    );
+    return this.http
+      .put<UserDto>(`${this.baseUrl}/auth/profile`, data, {
+        withCredentials: true,
+      })
+      .pipe(
+        tap((user) => {
+          this.currentUser.set(user);
+        }),
+      );
   }
 
   changePassword(data: ChangePasswordRequest): Observable<{ message: string }> {
@@ -263,8 +332,23 @@ export class AuthService {
   }
 
   logout(): void {
-    this.clearSession();
-    this.router.navigate(["/login"]);
+    this.http
+      .post<{ message: string }>(
+        `${this.baseUrl}/auth/logout`,
+        {},
+        {
+          headers: AuthService.COOKIE_MODE_HEADERS,
+          withCredentials: true,
+        },
+      )
+      .pipe(
+        catchError(() => of({ message: "Logged out." })),
+        finalize(() => {
+          this.clearSession();
+          this.router.navigate(["/login"]);
+        }),
+      )
+      .subscribe();
   }
 
   // --- Admin User Management Endpoints ---

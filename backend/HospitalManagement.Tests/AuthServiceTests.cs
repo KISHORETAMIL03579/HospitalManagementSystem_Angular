@@ -314,5 +314,349 @@ public class AuthServiceTests
         _userRepositoryMock.Verify(r => r.SavePasswordResetTokenAsync(It.IsAny<PasswordResetToken>(), It.IsAny<CancellationToken>()), Times.Never);
         _emailServiceMock.Verify(e => e.SendPasswordResetEmailAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
+
+    [Fact]
+    public async Task LoginAsync_ShouldStoreHashedRefreshToken_DifferentFromRawToken()
+    {
+        var passwordHash = _passwordHasher.HashPassword("Admin123!");
+        var user = new User
+        {
+            UserId = 7,
+            Username = "nurse1",
+            Email = "nurse1@careflow.com",
+            PasswordHash = passwordHash,
+            FullName = "Nurse One",
+            RoleId = 3,
+            Role = new Role { RoleId = 3, Name = "Nurse", Level = 60 },
+            IsActive = true
+        };
+
+        _userRepositoryMock.Setup(r => r.GetByEmailOrUsernameAsync("nurse1@careflow.com", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(user);
+
+        var response = await _authService.LoginAsync(new LoginRequest
+        {
+            UsernameOrEmail = "nurse1@careflow.com",
+            Password = "Admin123!"
+        });
+
+        Assert.False(string.IsNullOrWhiteSpace(response.RefreshToken));
+        Assert.False(string.IsNullOrWhiteSpace(user.RefreshToken));
+        Assert.NotEqual(response.RefreshToken, user.RefreshToken);
+    }
+
+    [Fact]
+    public async Task RefreshTokenAsync_ShouldRotateTokenAndDetectReuse()
+    {
+        var revocationService = new InMemoryTokenRevocationService();
+        var service = new AuthService(
+            _userRepositoryMock.Object,
+            _passwordHasher,
+            _jwtTokenGenerator,
+            _emailServiceMock.Object,
+            _loginValidator,
+            _registerValidator,
+            tokenRevocationService: revocationService);
+
+        var user = new User
+        {
+            UserId = 12,
+            Username = "doctor1",
+            Email = "doctor1@careflow.com",
+            PasswordHash = _passwordHasher.HashPassword("Pass123!"),
+            FullName = "Doctor One",
+            RoleId = 3,
+            Role = new Role { RoleId = 3, Name = "Doctor", Level = 80 },
+            IsActive = true
+        };
+
+        var gate = new object();
+        _userRepositoryMock.Setup(r => r.GetByEmailOrUsernameAsync("doctor1", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(user);
+        _userRepositoryMock.Setup(r => r.GetByRefreshTokenAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((string hash, CancellationToken _) =>
+            {
+                lock (gate)
+                {
+                    return user.RefreshToken == hash ? user : null;
+                }
+            });
+        _userRepositoryMock.Setup(r => r.GetTrackedByIdAsync(12, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(user);
+        _userRepositoryMock.Setup(r => r.TryRotateRefreshTokenAsync(12, It.IsAny<string>(), It.IsAny<string>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((int _, string expectedHash, string newHash, DateTime newExpiry, CancellationToken _) =>
+            {
+                lock (gate)
+                {
+                    if (!user.IsActive || user.RefreshToken != expectedHash || user.RefreshTokenExpiryTime <= DateTime.UtcNow)
+                    {
+                        return false;
+                    }
+                    user.RefreshToken = newHash;
+                    user.RefreshTokenExpiryTime = newExpiry;
+                    return true;
+                }
+            });
+        _userRepositoryMock.Setup(r => r.RevokeRefreshTokenAsync(12, It.IsAny<CancellationToken>()))
+            .Returns((int _, CancellationToken _) =>
+            {
+                lock (gate)
+                {
+                    user.RefreshToken = null;
+                    user.RefreshTokenExpiryTime = null;
+                }
+                return Task.CompletedTask;
+            });
+
+        var loginResponse = await service.LoginAsync(new LoginRequest { UsernameOrEmail = "doctor1", Password = "Pass123!" });
+        var firstRefreshToken = loginResponse.RefreshToken;
+        Assert.False(string.IsNullOrWhiteSpace(loginResponse.SessionId));
+
+        var refreshed = await service.RefreshTokenAsync(firstRefreshToken);
+        Assert.NotEqual(firstRefreshToken, refreshed.RefreshToken);
+        Assert.Equal(loginResponse.SessionId, refreshed.SessionId);
+        Assert.True(await revocationService.IsSessionActiveAsync(loginResponse.SessionId!));
+
+        // Replaying the rotated old token should throw AND revoke the active session.
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.RefreshTokenAsync(firstRefreshToken));
+        Assert.Null(user.RefreshToken);
+        Assert.Null(user.RefreshTokenExpiryTime);
+        Assert.False(await revocationService.IsSessionActiveAsync(loginResponse.SessionId!));
+
+        // Even the newly rotated token is now revoked because reuse was detected.
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.RefreshTokenAsync(refreshed.RefreshToken));
+    }
+
+    [Fact]
+    public async Task RefreshTokenAsync_ConcurrentDoubleSpend_ShouldRevokeFamily()
+    {
+        var revocationService = new InMemoryTokenRevocationService();
+        var service = new AuthService(
+            _userRepositoryMock.Object,
+            _passwordHasher,
+            _jwtTokenGenerator,
+            _emailServiceMock.Object,
+            _loginValidator,
+            _registerValidator,
+            tokenRevocationService: revocationService);
+
+        var user = new User
+        {
+            UserId = 20,
+            Username = "nurse20",
+            Email = "nurse20@careflow.com",
+            PasswordHash = _passwordHasher.HashPassword("Pass123!"),
+            FullName = "Nurse Twenty",
+            RoleId = 3,
+            Role = new Role { RoleId = 3, Name = "Nurse", Level = 60 },
+            IsActive = true
+        };
+
+        var gate = new object();
+        var swapCalls = 0;
+        _userRepositoryMock.Setup(r => r.GetByEmailOrUsernameAsync("nurse20", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(user);
+        _userRepositoryMock.Setup(r => r.GetByRefreshTokenAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((string hash, CancellationToken _) =>
+            {
+                lock (gate)
+                {
+                    return user.RefreshToken == hash ? user : null;
+                }
+            });
+        _userRepositoryMock.Setup(r => r.TryRotateRefreshTokenAsync(20, It.IsAny<string>(), It.IsAny<string>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((int _, string expectedHash, string newHash, DateTime newExpiry, CancellationToken _) =>
+            {
+                lock (gate)
+                {
+                    swapCalls++;
+                    if (user.RefreshToken != expectedHash)
+                    {
+                        return false;
+                    }
+                    user.RefreshToken = newHash;
+                    user.RefreshTokenExpiryTime = newExpiry;
+                    return true;
+                }
+            });
+        _userRepositoryMock.Setup(r => r.RevokeRefreshTokenAsync(20, It.IsAny<CancellationToken>()))
+            .Returns((int _, CancellationToken _) =>
+            {
+                lock (gate)
+                {
+                    user.RefreshToken = null;
+                    user.RefreshTokenExpiryTime = null;
+                }
+                return Task.CompletedTask;
+            });
+
+        var login = await service.LoginAsync(new LoginRequest { UsernameOrEmail = "nurse20", Password = "Pass123!" });
+
+        // First call rotates cleanly; second concurrent attempt holding the same stale token sees compare-and-swap failure and revokes family.
+        var task1 = service.RefreshTokenAsync(login.RefreshToken);
+        var task2 = service.RefreshTokenAsync(login.RefreshToken);
+
+        var outcomes = await Task.WhenAll(
+            task1.ContinueWith(t => t.IsCompletedSuccessfully),
+            task2.ContinueWith(t => t.IsCompletedSuccessfully));
+
+        Assert.Equal(1, outcomes.Count(success => success));
+        Assert.Equal(1, outcomes.Count(success => !success));
+        if (swapCalls >= 2)
+        {
+            Assert.Null(user.RefreshToken);
+        }
+    }
+
+    [Fact]
+    public async Task LogoutAsync_ShouldClearRefreshTokenAndRevokeAccessTokenJti()
+    {
+        var revocationService = new InMemoryTokenRevocationService();
+        var service = new AuthService(
+            _userRepositoryMock.Object,
+            _passwordHasher,
+            _jwtTokenGenerator,
+            _emailServiceMock.Object,
+            _loginValidator,
+            _registerValidator,
+            tokenRevocationService: revocationService);
+
+        var user = new User
+        {
+            UserId = 15,
+            Username = "reception1",
+            RefreshToken = "HASHED_REFRESH",
+            RefreshTokenExpiryTime = DateTime.UtcNow.AddDays(5),
+            IsActive = true
+        };
+
+        _userRepositoryMock.Setup(r => r.GetTrackedByIdAsync(15, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(user);
+        _userRepositoryMock.Setup(r => r.RevokeRefreshTokenAsync(15, It.IsAny<CancellationToken>()))
+            .Callback(() =>
+            {
+                user.RefreshToken = null;
+                user.RefreshTokenExpiryTime = null;
+            })
+            .Returns(Task.CompletedTask);
+
+        await service.LogoutAsync(15, null, "jti-12345", DateTime.UtcNow.AddMinutes(15));
+
+        Assert.Null(user.RefreshToken);
+        Assert.Null(user.RefreshTokenExpiryTime);
+        Assert.True(await revocationService.IsAccessTokenRevokedAsync("jti-12345"));
+        _userRepositoryMock.Verify(r => r.RevokeRefreshTokenAsync(15, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task RefreshTokenAsync_WhenAbsoluteSessionLifetimeExceeded_ShouldRejectAndRevoke()
+    {
+        var revocationService = new InMemoryTokenRevocationService();
+        var service = new AuthService(
+            _userRepositoryMock.Object,
+            _passwordHasher,
+            _jwtTokenGenerator,
+            _emailServiceMock.Object,
+            _loginValidator,
+            _registerValidator,
+            tokenRevocationService: revocationService);
+
+        var rawToken = _jwtTokenGenerator.GenerateRefreshToken();
+        var tokenHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(rawToken)));
+        var user = new User
+        {
+            UserId = 25,
+            Username = "expiredabs",
+            RefreshToken = tokenHash,
+            RefreshTokenExpiryTime = DateTime.UtcNow.AddDays(5),
+            Role = new Role { RoleId = 3, Name = "Nurse", Level = 60 },
+            IsActive = true
+        };
+
+        await revocationService.CreateSessionAsync(
+            25,
+            tokenHash,
+            DateTime.UtcNow.AddDays(5),
+            absoluteExpiresAtUtc: DateTime.UtcNow.AddSeconds(-5));
+
+        _userRepositoryMock.Setup(r => r.GetByRefreshTokenAsync(tokenHash, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(user);
+        _userRepositoryMock.Setup(r => r.TryRotateRefreshTokenAsync(25, tokenHash, It.IsAny<string>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        _userRepositoryMock.Setup(r => r.RevokeRefreshTokenAsync(25, It.IsAny<CancellationToken>()))
+            .Callback(() =>
+            {
+                user.RefreshToken = null;
+                user.RefreshTokenExpiryTime = null;
+            })
+            .Returns(Task.CompletedTask);
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.RefreshTokenAsync(rawToken));
+        Assert.Null(user.RefreshToken);
+    }
+
+    [Fact]
+    public async Task ChangePasswordAsync_ShouldRevokeAllActiveSessionsAndClearRefreshToken()
+    {
+        var revocationService = new InMemoryTokenRevocationService();
+        var service = new AuthService(
+            _userRepositoryMock.Object,
+            _passwordHasher,
+            _jwtTokenGenerator,
+            _emailServiceMock.Object,
+            _loginValidator,
+            _registerValidator,
+            tokenRevocationService: revocationService);
+
+        var sessionId = await revocationService.CreateSessionAsync(30, "hashA", DateTime.UtcNow.AddDays(7));
+        var user = new User
+        {
+            UserId = 30,
+            Username = "doc30",
+            PasswordHash = _passwordHasher.HashPassword("OldPass123!"),
+            RefreshToken = "hashA",
+            RefreshTokenExpiryTime = DateTime.UtcNow.AddDays(7),
+            IsActive = true
+        };
+
+        _userRepositoryMock.Setup(r => r.GetByIdAsync(30, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(user);
+
+        var changed = await service.ChangePasswordAsync(30, new ChangePasswordRequest
+        {
+            CurrentPassword = "OldPass123!",
+            NewPassword = "NewPass456!"
+        });
+
+        Assert.True(changed);
+        Assert.Null(user.RefreshToken);
+        Assert.False(await revocationService.IsSessionActiveAsync(sessionId));
+    }
+
+    [Fact]
+    public async Task LoginAsync_WhenAccountPendingOrInactive_ShouldThrowWithoutCreatingSession()
+    {
+        var revocationMock = new Mock<ITokenRevocationService>();
+        var service = new AuthService(
+            _userRepositoryMock.Object,
+            _passwordHasher,
+            _jwtTokenGenerator,
+            _emailServiceMock.Object,
+            _loginValidator,
+            _registerValidator,
+            tokenRevocationService: revocationMock.Object);
+
+        _userRepositoryMock.Setup(r => r.GetByEmailOrUsernameAsync("pending@careflow.com", It.IsAny<CancellationToken>()))
+            .ReturnsAsync((User?)null);
+        _userRepositoryMock.Setup(r => r.GetStaffRegistrationRequestByEmailAsync("pending@careflow.com", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new StaffRegistrationRequest { Status = RegistrationStatus.Pending });
+
+        await Assert.ThrowsAsync<HospitalManagement.Application.Auth.Exceptions.AccountPendingApprovalException>(
+            () => service.LoginAsync(new LoginRequest { UsernameOrEmail = "pending@careflow.com", Password = "Pass123!" }));
+
+        revocationMock.Verify(
+            r => r.CreateSessionAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<DateTime>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
 }
 

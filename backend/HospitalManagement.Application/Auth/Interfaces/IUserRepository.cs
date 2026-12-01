@@ -8,6 +8,8 @@ public interface IUserRepository
     Task<User?> GetTrackedByIdAsync(int userId, CancellationToken cancellationToken = default);
     Task<User?> GetByEmailOrUsernameAsync(string identifier, CancellationToken cancellationToken = default);
     Task<User?> GetByRefreshTokenAsync(string refreshToken, CancellationToken cancellationToken = default);
+    Task<bool> TryRotateRefreshTokenAsync(int userId, string expectedTokenHash, string newTokenHash, DateTime newExpiryUtc, CancellationToken cancellationToken = default);
+    Task RevokeRefreshTokenAsync(int userId, CancellationToken cancellationToken = default);
     Task<bool> ExistsByEmailAsync(string email, CancellationToken cancellationToken = default);
     Task<bool> ExistsByUsernameAsync(string username, CancellationToken cancellationToken = default);
     Task<Role?> GetRoleByIdOrNameAsync(int? roleId, string? roleName, CancellationToken cancellationToken = default);

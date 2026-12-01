@@ -1,9 +1,31 @@
 import { HttpInterceptorFn, HttpErrorResponse } from "@angular/common/http";
 import { inject } from "@angular/core";
-import { catchError, throwError } from "rxjs";
+import { catchError, switchMap, throwError } from "rxjs";
 import { Router } from "@angular/router";
 import { AuthService } from "../services/auth.service";
 import { API_BASE_URL } from "../tokens/api.tokens";
+
+const SAFE_HTTP_METHODS = new Set(["GET", "HEAD", "OPTIONS", "TRACE"]);
+
+function readCookie(name: string): string | null {
+  if (typeof document === "undefined" || !document.cookie) {
+    return null;
+  }
+
+  const prefix = `${name}=`;
+  for (const part of document.cookie.split(";")) {
+    const trimmed = part.trim();
+    if (trimmed.startsWith(prefix)) {
+      try {
+        return decodeURIComponent(trimmed.slice(prefix.length));
+      } catch {
+        return trimmed.slice(prefix.length);
+      }
+    }
+  }
+
+  return null;
+}
 
 function isTrustedApiRequest(requestUrl: string, apiBaseUrl: string): boolean {
   if (typeof window === "undefined" || !window.location?.origin) {
@@ -33,6 +55,16 @@ function isTrustedApiRequest(requestUrl: string, apiBaseUrl: string): boolean {
   }
 }
 
+function isAuthLifecycleRequest(url: string): boolean {
+  return (
+    url.includes("/auth/login") ||
+    url.includes("/auth/register") ||
+    url.includes("/auth/refresh") ||
+    url.includes("/auth/logout") ||
+    url.includes("/auth/csrf-token")
+  );
+}
+
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const router = inject(Router);
   const authService = inject(AuthService);
@@ -43,31 +75,57 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     return next(req);
   }
 
-  const token = authService.token() || localStorage.getItem("hms_token");
+  const cloneWithSecurityHeaders = () => {
+    const correlationId =
+      req.headers.get("X-Correlation-ID") ||
+      (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `req-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`);
 
-  const correlationId =
-    req.headers.get("X-Correlation-ID") ||
-    (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-      ? crypto.randomUUID()
-      : `req-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`);
-
-  const authReq = req.clone({
-    setHeaders: {
+    const headers: Record<string, string> = {
       "X-Correlation-ID": correlationId,
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-  });
+    };
 
-  return next(authReq).pipe(
+    if (!SAFE_HTTP_METHODS.has(req.method.toUpperCase())) {
+      const xsrfToken = readCookie("XSRF-TOKEN");
+      if (xsrfToken && !req.headers.has("X-XSRF-TOKEN")) {
+        headers["X-XSRF-TOKEN"] = xsrfToken;
+      }
+    }
+
+    return req.clone({
+      withCredentials: true,
+      setHeaders: headers,
+    });
+  };
+
+  return next(cloneWithSecurityHeaders()).pipe(
     catchError((error: HttpErrorResponse) => {
-      const isAuthEndpoint =
-        req.url.includes("/auth/login") || req.url.includes("/auth/refresh");
+      const skipRefresh =
+        isAuthLifecycleRequest(req.url) ||
+        (req.url.includes("/auth/me") && !authService.isAuthenticated());
 
-      if (error.status === 401 && !isAuthEndpoint) {
-        authService.clearSession();
-        if (router.url !== "/login") {
-          router.navigate(["/login"]);
-        }
+      if (error.status === 401 && !skipRefresh) {
+        return authService.refreshSession().pipe(
+          switchMap((refreshed) => {
+            if (refreshed) {
+              return next(cloneWithSecurityHeaders());
+            }
+
+            authService.clearSession();
+            if (router.url !== "/login") {
+              router.navigate(["/login"]);
+            }
+            return throwError(() => error);
+          }),
+          catchError((refreshErr) => {
+            authService.clearSession();
+            if (router.url !== "/login") {
+              router.navigate(["/login"]);
+            }
+            return throwError(() => refreshErr);
+          }),
+        );
       }
 
       return throwError(() => error);
