@@ -1,11 +1,11 @@
 import { Component, Input, ChangeDetectionStrategy } from "@angular/core";
-import { CommonModule } from "@angular/common";
+
 import { IconComponent } from "../icon/icon.component";
 
 @Component({
   selector: "app-empty-state",
   standalone: true,
-  imports: [CommonModule, IconComponent],
+  imports: [IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
@@ -24,12 +24,11 @@ import { IconComponent } from "../icon/icon.component";
       >
         {{ title }}
       </h3>
-      <p
-        *ngIf="description"
-        class="text-sm text-slate-500 dark:text-slate-400 max-w-sm mb-4"
-      >
-        {{ description }}
-      </p>
+      @if (description) {
+        <p class="text-sm text-slate-500 dark:text-slate-400 max-w-sm mb-4">
+          {{ description }}
+        </p>
+      }
       <div class="mt-2">
         <ng-content select="[action]"></ng-content>
       </div>

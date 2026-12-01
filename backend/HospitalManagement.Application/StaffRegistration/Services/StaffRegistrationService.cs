@@ -48,30 +48,40 @@ public class StaffRegistrationService : IStaffRegistrationService
             throw new InvalidOperationException($"A registration request for email '{request.Email}' is already pending review.");
         }
 
-        Role? targetRole = null;
-        if (!string.IsNullOrWhiteSpace(request.InvitationCode))
+        if (string.IsNullOrWhiteSpace(request.InvitationCode))
         {
-            var invitation = await _userRepository.GetInvitationByCodeAsync(request.InvitationCode, cancellationToken);
-            if (invitation is null || invitation.IsUsed || invitation.ExpiresAt <= DateTime.UtcNow)
-            {
-                throw new InvalidOperationException("Invalid or expired invitation code.");
-            }
-            targetRole = invitation.TargetRole;
+            throw new InvalidOperationException("Invitation code is required for staff registration.");
         }
 
+        var normalizedCode = request.InvitationCode.Trim();
+        var invitation = await _userRepository.GetInvitationByCodeAsync(normalizedCode, cancellationToken);
+        if (invitation is null || invitation.IsUsed || invitation.ExpiresAt <= DateTime.UtcNow)
+        {
+            throw new InvalidOperationException("Invalid or expired invitation code.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(invitation.BoundEmail) &&
+            !invitation.BoundEmail.Equals(normalizedEmail, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("Invitation code is restricted to a specific email address.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(invitation.BoundEmployeeId) &&
+            !invitation.BoundEmployeeId.Equals(request.EmployeeId?.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("Invitation code is restricted to a specific employee ID.");
+        }
+
+        var targetRole = invitation.TargetRole
+            ?? await _userRepository.GetRoleByIdOrNameAsync(invitation.TargetRoleId, null, cancellationToken);
         if (targetRole is null)
         {
-            targetRole = await _userRepository.GetRoleByIdOrNameAsync(request.RequestedRoleId, null, cancellationToken);
-            if (targetRole is null)
-            {
-                throw new InvalidOperationException("Invalid requested role specified.");
-            }
+            throw new InvalidOperationException("Authorized role associated with invitation code could not be resolved.");
         }
 
-        // Security rule: Public registration cannot request Admin role without valid invitation
-        if (targetRole.Name.Equals("Admin", StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(request.InvitationCode))
+        if (request.RequestedRoleId.HasValue && request.RequestedRoleId.Value > 0 && request.RequestedRoleId.Value != targetRole.RoleId)
         {
-            throw new InvalidOperationException("Registration for Administrative role requires a valid invitation code.");
+            throw new InvalidOperationException("Invitation code is not valid for the requested role.");
         }
 
         var staffRequest = new StaffRegistrationRequest
@@ -80,9 +90,10 @@ public class StaffRegistrationService : IStaffRegistrationService
             Email = normalizedEmail,
             Username = normalizedUsername,
             PasswordHash = _passwordHasher.HashPassword(request.Password),
+            EmployeeId = string.IsNullOrWhiteSpace(request.EmployeeId) ? null : request.EmployeeId.Trim(),
             RequestedRoleId = targetRole.RoleId,
             DepartmentId = request.DepartmentId,
-            InvitationCode = request.InvitationCode?.Trim() ?? string.Empty,
+            InvitationCode = normalizedCode,
             Status = RegistrationStatus.Pending,
             CreatedAt = DateTime.UtcNow
         };

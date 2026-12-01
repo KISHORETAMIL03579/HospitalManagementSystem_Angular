@@ -1,5 +1,4 @@
 import { Component, OnInit, inject, signal, computed } from "@angular/core";
-import { CommonModule } from "@angular/common";
 import { RouterModule } from "@angular/router";
 import { AuthService } from "@core/services/auth.service";
 import { AuditService } from "@core/services/audit.service";
@@ -14,7 +13,7 @@ import { IconComponent } from "@shared/components/icon/icon.component";
 @Component({
   selector: "app-admin-dashboard-page",
   standalone: true,
-  imports: [CommonModule, RouterModule, PageHeaderComponent, IconComponent],
+  imports: [RouterModule, PageHeaderComponent, IconComponent],
   template: `
     <div class="space-y-6">
       <!-- Header -->
@@ -84,24 +83,28 @@ import { IconComponent } from "@shared/components/icon/icon.component";
                 class="relative flex h-3 w-3 items-center justify-center shrink-0"
               >
                 <span
-                  class="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75"
-                  [ngClass]="
-                    apiStatus() === 'Healthy' ? 'bg-emerald-400' : 'bg-rose-400'
+                  [class]="
+                    'animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ' +
+                    (apiStatus() === 'Healthy'
+                      ? 'bg-emerald-400'
+                      : 'bg-rose-400')
                   "
                 ></span>
                 <span
-                  class="relative inline-flex rounded-full h-2 w-2"
-                  [ngClass]="
-                    apiStatus() === 'Healthy' ? 'bg-emerald-500' : 'bg-rose-500'
+                  [class]="
+                    'relative inline-flex rounded-full h-2 w-2 ' +
+                    (apiStatus() === 'Healthy'
+                      ? 'bg-emerald-500'
+                      : 'bg-rose-500')
                   "
                 ></span>
               </span>
               <span
-                class="text-xl font-bold"
-                [ngClass]="
-                  apiStatus() === 'Healthy'
+                [class]="
+                  'text-xl font-bold ' +
+                  (apiStatus() === 'Healthy'
                     ? 'text-emerald-600 dark:text-emerald-400'
-                    : 'text-rose-600 dark:text-rose-400'
+                    : 'text-rose-600 dark:text-rose-400')
                 "
               >
                 {{ apiStatus() }}
@@ -132,24 +135,28 @@ import { IconComponent } from "@shared/components/icon/icon.component";
                 class="relative flex h-3 w-3 items-center justify-center shrink-0"
               >
                 <span
-                  class="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75"
-                  [ngClass]="
-                    dbStatus() === 'Healthy' ? 'bg-emerald-400' : 'bg-amber-400'
+                  [class]="
+                    'animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ' +
+                    (dbStatus() === 'Healthy'
+                      ? 'bg-emerald-400'
+                      : 'bg-amber-400')
                   "
                 ></span>
                 <span
-                  class="relative inline-flex rounded-full h-2 w-2"
-                  [ngClass]="
-                    dbStatus() === 'Healthy' ? 'bg-emerald-500' : 'bg-amber-500'
+                  [class]="
+                    'relative inline-flex rounded-full h-2 w-2 ' +
+                    (dbStatus() === 'Healthy'
+                      ? 'bg-emerald-500'
+                      : 'bg-amber-500')
                   "
                 ></span>
               </span>
               <span
-                class="text-xl font-bold"
-                [ngClass]="
-                  dbStatus() === 'Healthy'
+                [class]="
+                  'text-xl font-bold ' +
+                  (dbStatus() === 'Healthy'
                     ? 'text-emerald-600 dark:text-emerald-400'
-                    : 'text-amber-600 dark:text-amber-400'
+                    : 'text-amber-600 dark:text-amber-400')
                 "
               >
                 {{ dbStatus() }}
@@ -179,12 +186,13 @@ import { IconComponent } from "@shared/components/icon/icon.component";
               <span class="text-2xl font-bold text-slate-800 dark:text-white">
                 {{ pendingApprovalsCount() }}
               </span>
-              <span
-                *ngIf="pendingApprovalsCount() > 0"
-                class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200"
-              >
-                Action Needed
-              </span>
+              @if (pendingApprovalsCount() > 0) {
+                <span
+                  class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200"
+                >
+                  Action Needed
+                </span>
+              }
             </div>
             <a
               routerLink="/admin/staff-approvals"

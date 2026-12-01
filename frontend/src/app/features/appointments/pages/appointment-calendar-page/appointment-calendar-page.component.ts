@@ -1,5 +1,5 @@
 import { Component, OnInit, inject, signal } from "@angular/core";
-import { CommonModule } from "@angular/common";
+
 import { FormsModule } from "@angular/forms";
 import { RouterModule } from "@angular/router";
 import { AppointmentService } from "@core/services/appointment.service";
@@ -21,7 +21,6 @@ import { AppointmentCalendarViewComponent } from "@features/appointments/compone
   selector: "app-appointment-calendar-page",
   standalone: true,
   imports: [
-    CommonModule,
     FormsModule,
     RouterModule,
     StatusBadgeComponent,
@@ -42,221 +41,217 @@ import { AppointmentCalendarViewComponent } from "@features/appointments/compone
       <!-- ======================================================== -->
       <!-- Appointment Dossier Modal (Matches Recommended Header)   -->
       <!-- ======================================================== -->
-      <div
-        *ngIf="selectedAppointment()"
-        class="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in"
-      >
+      @if (selectedAppointment()) {
         <div
-          class="bg-white dark:bg-[#141519] w-full max-w-xl rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6 sm:p-7 space-y-5"
+          class="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in"
         >
-          <!-- 1. Header with Back Button and Close Icon -->
           <div
-            class="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800"
+            class="bg-white dark:bg-[#141519] w-full max-w-xl rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6 sm:p-7 space-y-5"
           >
-            <div class="flex items-center gap-3">
-              <button
-                type="button"
-                (click)="onBackFromDossier()"
-                class="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-[#1b1c21] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer shadow-2xs"
-              >
-                <app-icon name="arrow-left" [size]="14"></app-icon>
-                <span>Back</span>
-              </button>
-              <div>
-                <h3
-                  class="text-base sm:text-lg font-bold text-slate-900 dark:text-white"
-                >
-                  Appointment Dossier
-                </h3>
-                <p class="text-xs text-slate-500 dark:text-slate-400">
-                  Appointment details and clinical information
-                </p>
-              </div>
-            </div>
-
-            <!-- Single Close Icon (No redundant bottom close button) -->
-            <button
-              type="button"
-              (click)="closeDossier()"
-              class="p-1.5 rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-            >
-              <app-icon name="x" [size]="18"></app-icon>
-            </button>
-          </div>
-
-          <!-- 2. Patient Profile & Status Badge -->
-          <div class="flex items-start justify-between gap-3">
-            <div class="flex items-start gap-3">
-              <div
-                class="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-300 shrink-0"
-              >
-                <app-icon name="user" [size]="20"></app-icon>
-              </div>
-              <div>
-                <h4
-                  class="text-base sm:text-lg font-bold text-slate-900 dark:text-white"
-                >
-                  {{ selectedAppointment()?.patientName }}
-                </h4>
-                <span
-                  class="text-xs font-mono text-slate-500 dark:text-slate-400 block"
-                >
-                  MRN: {{ selectedAppointment()?.medicalRecordNumber || "N/A" }}
-                </span>
-                <span
-                  class="text-xs text-blue-600 dark:text-blue-400 font-medium block mt-0.5"
-                >
-                  {{
-                    selectedAppointment()?.specialization || "Clinical Medicine"
-                  }}
-                </span>
-              </div>
-            </div>
-
-            <app-status-badge
-              type="appointment"
-              [status]="selectedAppointment()?.status"
-              size="md"
-            ></app-status-badge>
-          </div>
-
-          <!-- 3. Scheduled Date & Time Slot Grid -->
-          <div class="grid grid-cols-2 gap-4 pt-1">
-            <div>
-              <span
-                class="text-xs font-medium text-slate-500 dark:text-slate-400 block mb-1"
-              >
-                Appointment date
-              </span>
-              <span class="text-sm font-bold text-slate-900 dark:text-white">
-                {{ formatDate(selectedAppointment()?.appointmentDate) }}
-              </span>
-            </div>
-            <div>
-              <span
-                class="text-xs font-medium text-slate-500 dark:text-slate-400 block mb-1"
-              >
-                Time slot
-              </span>
-              <span
-                class="text-sm font-bold font-mono text-slate-900 dark:text-white"
-              >
-                {{ formatSlot(selectedAppointment()?.timeSlot) }}
-              </span>
-            </div>
-          </div>
-
-          <!-- 4. Consulting Doctor (Single Dr. prefix, no duplicate Dr. Dr.) -->
-          <div class="pt-2 border-t border-slate-100 dark:border-slate-800">
-            <span
-              class="text-xs font-medium text-slate-500 dark:text-slate-400 block mb-1"
-            >
-              Consulting doctor
-            </span>
-            <div class="text-sm font-bold text-slate-900 dark:text-white">
-              {{ formatDoctorName(selectedAppointment()?.doctorName) }}
-            </div>
-            <div class="text-xs text-slate-500 dark:text-slate-400">
-              {{
-                selectedAppointment()?.specialization || "Consultant Physician"
-              }}
-            </div>
-          </div>
-
-          <!-- 5. Reason for Visit -->
-          <div class="pt-2 border-t border-slate-100 dark:border-slate-800">
-            <span
-              class="text-xs font-medium text-slate-500 dark:text-slate-400 block mb-1"
-            >
-              Reason for visit
-            </span>
-            <p class="text-sm text-slate-800 dark:text-slate-200">
-              {{
-                selectedAppointment()?.reason || "Routine Clinical Consultation"
-              }}
-            </p>
-          </div>
-
-          <!-- 6. Clinical Notes (Explicit "No notes recorded" when empty) -->
-          <div class="pt-2 border-t border-slate-100 dark:border-slate-800">
-            <span
-              class="text-xs font-medium text-slate-500 dark:text-slate-400 block mb-1"
-            >
-              Clinical notes
-            </span>
-            <p
-              [class]="
-                'text-sm whitespace-pre-wrap ' +
-                (selectedAppointment()?.notes
-                  ? 'text-slate-700 dark:text-slate-300 italic'
-                  : 'text-slate-400 dark:text-slate-500')
-              "
-            >
-              {{ selectedAppointment()?.notes || "No notes recorded." }}
-            </p>
-          </div>
-
-          <!-- 7. Predictable Action Area (Edit appointment & Update status) -->
-          <div
-            class="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-100 dark:border-slate-800"
-          >
-            <div class="flex items-center gap-2">
-              <button
-                type="button"
-                (click)="onEditAppointment(selectedAppointment()!)"
-                class="flex items-center gap-1.5 px-4 py-2 rounded-full border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 transition cursor-pointer shadow-2xs"
-              >
-                <app-icon name="edit" [size]="14"></app-icon>
-                <span>Edit appointment</span>
-              </button>
-
-              <button
-                type="button"
-                (click)="toggleStatusDropdown()"
-                class="flex items-center gap-1.5 px-4 py-2 rounded-full bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 text-xs font-semibold transition cursor-pointer shadow-xs"
-              >
-                <app-icon name="check-circle" [size]="14"></app-icon>
-                <span>Update status</span>
-              </button>
-            </div>
-
-            <!-- Quick Status Change Pills (when Update status is clicked) -->
+            <!-- 1. Header with Back Button and Close Icon -->
             <div
-              *ngIf="showStatusMenu()"
-              class="flex flex-wrap items-center gap-1.5 animate-fade-in"
+              class="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800"
             >
+              <div class="flex items-center gap-3">
+                <button
+                  type="button"
+                  (click)="onBackFromDossier()"
+                  class="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-[#1b1c21] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer shadow-2xs"
+                >
+                  <app-icon name="arrow-left" [size]="14"></app-icon>
+                  <span>Back</span>
+                </button>
+                <div>
+                  <h3
+                    class="text-base sm:text-lg font-bold text-slate-900 dark:text-white"
+                  >
+                    Appointment Dossier
+                  </h3>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">
+                    Appointment details and clinical information
+                  </p>
+                </div>
+              </div>
+              <!-- Single Close Icon (No redundant bottom close button) -->
               <button
                 type="button"
-                (click)="onUpdateStatus(AppointmentStatus.Confirmed)"
-                class="px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 transition cursor-pointer"
+                (click)="closeDossier()"
+                class="p-1.5 rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
               >
-                Confirm
+                <app-icon name="x" [size]="18"></app-icon>
               </button>
-              <button
-                type="button"
-                (click)="onUpdateStatus(AppointmentStatus.CheckedIn)"
-                class="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition cursor-pointer"
+            </div>
+            <!-- 2. Patient Profile & Status Badge -->
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex items-start gap-3">
+                <div
+                  class="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-300 shrink-0"
+                >
+                  <app-icon name="user" [size]="20"></app-icon>
+                </div>
+                <div>
+                  <h4
+                    class="text-base sm:text-lg font-bold text-slate-900 dark:text-white"
+                  >
+                    {{ selectedAppointment()?.patientName }}
+                  </h4>
+                  <span
+                    class="text-xs font-mono text-slate-500 dark:text-slate-400 block"
+                  >
+                    MRN:
+                    {{ selectedAppointment()?.medicalRecordNumber || "N/A" }}
+                  </span>
+                  <span
+                    class="text-xs text-blue-600 dark:text-blue-400 font-medium block mt-0.5"
+                  >
+                    {{
+                      selectedAppointment()?.specialization ||
+                        "Clinical Medicine"
+                    }}
+                  </span>
+                </div>
+              </div>
+              <app-status-badge
+                type="appointment"
+                [status]="selectedAppointment()?.status"
+                size="md"
+              ></app-status-badge>
+            </div>
+            <!-- 3. Scheduled Date & Time Slot Grid -->
+            <div class="grid grid-cols-2 gap-4 pt-1">
+              <div>
+                <span
+                  class="text-xs font-medium text-slate-500 dark:text-slate-400 block mb-1"
+                >
+                  Appointment date
+                </span>
+                <span class="text-sm font-bold text-slate-900 dark:text-white">
+                  {{ formatDate(selectedAppointment()?.appointmentDate) }}
+                </span>
+              </div>
+              <div>
+                <span
+                  class="text-xs font-medium text-slate-500 dark:text-slate-400 block mb-1"
+                >
+                  Time slot
+                </span>
+                <span
+                  class="text-sm font-bold font-mono text-slate-900 dark:text-white"
+                >
+                  {{ formatSlot(selectedAppointment()?.timeSlot) }}
+                </span>
+              </div>
+            </div>
+            <!-- 4. Consulting Doctor (Single Dr. prefix, no duplicate Dr. Dr.) -->
+            <div class="pt-2 border-t border-slate-100 dark:border-slate-800">
+              <span
+                class="text-xs font-medium text-slate-500 dark:text-slate-400 block mb-1"
               >
-                Check In
-              </button>
-              <button
-                type="button"
-                (click)="onUpdateStatus(AppointmentStatus.Completed)"
-                class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition cursor-pointer"
+                Consulting doctor
+              </span>
+              <div class="text-sm font-bold text-slate-900 dark:text-white">
+                {{ formatDoctorName(selectedAppointment()?.doctorName) }}
+              </div>
+              <div class="text-xs text-slate-500 dark:text-slate-400">
+                {{
+                  selectedAppointment()?.specialization ||
+                    "Consultant Physician"
+                }}
+              </div>
+            </div>
+            <!-- 5. Reason for Visit -->
+            <div class="pt-2 border-t border-slate-100 dark:border-slate-800">
+              <span
+                class="text-xs font-medium text-slate-500 dark:text-slate-400 block mb-1"
               >
-                Complete
-              </button>
-              <button
-                type="button"
-                (click)="onUpdateStatus(AppointmentStatus.Cancelled)"
-                class="px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition cursor-pointer"
+                Reason for visit
+              </span>
+              <p class="text-sm text-slate-800 dark:text-slate-200">
+                {{
+                  selectedAppointment()?.reason ||
+                    "Routine Clinical Consultation"
+                }}
+              </p>
+            </div>
+            <!-- 6. Clinical Notes (Explicit "No notes recorded" when empty) -->
+            <div class="pt-2 border-t border-slate-100 dark:border-slate-800">
+              <span
+                class="text-xs font-medium text-slate-500 dark:text-slate-400 block mb-1"
               >
-                Cancel
-              </button>
+                Clinical notes
+              </span>
+              <p
+                [class]="
+                  'text-sm whitespace-pre-wrap ' +
+                  (selectedAppointment()?.notes
+                    ? 'text-slate-700 dark:text-slate-300 italic'
+                    : 'text-slate-400 dark:text-slate-500')
+                "
+              >
+                {{ selectedAppointment()?.notes || "No notes recorded." }}
+              </p>
+            </div>
+            <!-- 7. Predictable Action Area (Edit appointment & Update status) -->
+            <div
+              class="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-100 dark:border-slate-800"
+            >
+              <div class="flex items-center gap-2">
+                <button
+                  type="button"
+                  (click)="onEditAppointment(selectedAppointment()!)"
+                  class="flex items-center gap-1.5 px-4 py-2 rounded-full border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 transition cursor-pointer shadow-2xs"
+                >
+                  <app-icon name="edit" [size]="14"></app-icon>
+                  <span>Edit appointment</span>
+                </button>
+                <button
+                  type="button"
+                  (click)="toggleStatusDropdown()"
+                  class="flex items-center gap-1.5 px-4 py-2 rounded-full bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 text-xs font-semibold transition cursor-pointer shadow-xs"
+                >
+                  <app-icon name="check-circle" [size]="14"></app-icon>
+                  <span>Update status</span>
+                </button>
+              </div>
+              <!-- Quick Status Change Pills (when Update status is clicked) -->
+              @if (showStatusMenu()) {
+                <div
+                  class="flex flex-wrap items-center gap-1.5 animate-fade-in"
+                >
+                  <button
+                    type="button"
+                    (click)="onUpdateStatus(AppointmentStatus.Confirmed)"
+                    class="px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 transition cursor-pointer"
+                  >
+                    Confirm
+                  </button>
+                  <button
+                    type="button"
+                    (click)="onUpdateStatus(AppointmentStatus.CheckedIn)"
+                    class="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition cursor-pointer"
+                  >
+                    Check In
+                  </button>
+                  <button
+                    type="button"
+                    (click)="onUpdateStatus(AppointmentStatus.Completed)"
+                    class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition cursor-pointer"
+                  >
+                    Complete
+                  </button>
+                  <button
+                    type="button"
+                    (click)="onUpdateStatus(AppointmentStatus.Cancelled)"
+                    class="px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              }
             </div>
           </div>
         </div>
-      </div>
+      }
 
       <!-- Booking Modal -->
       <app-booking-modal

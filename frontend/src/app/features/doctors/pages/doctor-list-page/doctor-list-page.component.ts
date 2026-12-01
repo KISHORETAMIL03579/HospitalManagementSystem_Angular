@@ -1,5 +1,5 @@
 import { Component, OnInit, inject, signal, computed } from "@angular/core";
-import { CommonModule } from "@angular/common";
+
 import { FormsModule } from "@angular/forms";
 import { DoctorService } from "@core/services/doctor.service";
 import { AuthService } from "@core/services/auth.service";
@@ -21,7 +21,6 @@ import { BookingModalComponent } from "@features/appointments/components/booking
   selector: "app-doctor-list-page",
   standalone: true,
   imports: [
-    CommonModule,
     FormsModule,
     PageHeaderComponent,
     EmptyStateComponent,
@@ -39,15 +38,16 @@ import { BookingModalComponent } from "@features/appointments/components/booking
         iconName="stethoscope"
       >
         <div actions>
-          <button
-            *ngIf="canManage()"
-            type="button"
-            (click)="isAddDoctorModalOpen.set(true)"
-            class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg text-sm shadow-sm flex items-center gap-2 transition-all cursor-pointer"
-          >
-            <app-icon name="plus" [size]="16"></app-icon>
-            <span>Register Doctor</span>
-          </button>
+          @if (canManage()) {
+            <button
+              type="button"
+              (click)="isAddDoctorModalOpen.set(true)"
+              class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg text-sm shadow-sm flex items-center gap-2 transition-all cursor-pointer"
+            >
+              <app-icon name="plus" [size]="16"></app-icon>
+              <span>Register Doctor</span>
+            </button>
+          }
         </div>
       </app-page-header>
 
@@ -84,162 +84,167 @@ import { BookingModalComponent } from "@features/appointments/components/booking
             class="px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
           >
             <option [ngValue]="undefined">All Clinical Departments</option>
-            <option
-              *ngFor="let dept of departments()"
-              [ngValue]="dept.departmentId"
-            >
-              {{ dept.name }}
-            </option>
+            @for (dept of departments(); track dept) {
+              <option [ngValue]="dept.departmentId">
+                {{ dept.name }}
+              </option>
+            }
           </select>
         </div>
       </div>
 
       <!-- Doctors Grid -->
-      <div *ngIf="isLoading()" class="py-12 text-center text-sm text-slate-400">
-        Loading doctor directory...
-      </div>
-
-      <div *ngIf="!isLoading() && paginatedDoctors().length === 0" class="py-8">
-        <app-empty-state
-          iconName="stethoscope"
-          title="No Doctors Found"
-          description="No clinical specialists match your department or search filter."
-        ></app-empty-state>
-      </div>
-
-      <div
-        *ngIf="!isLoading() && paginatedDoctors().length > 0"
-        class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"
-      >
-        <div
-          *ngFor="let doc of paginatedDoctors()"
-          class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md transition-all p-5 flex flex-col justify-between space-y-4"
-        >
-          <div>
-            <!-- Header with Avatar and Availability -->
-            <div class="flex items-start justify-between gap-3">
-              <div class="flex items-center gap-3">
-                <div
-                  class="w-12 h-12 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 text-white flex items-center justify-center font-bold text-lg shadow-sm"
-                >
-                  {{ getInitials(doc.fullName) }}
-                </div>
-                <div>
-                  <h3
-                    class="font-bold text-slate-900 dark:text-white text-base"
-                  >
-                    {{ doc.fullName }}
-                  </h3>
-                  <p
-                    class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 flex items-center gap-1 mt-0.5"
-                  >
-                    <app-icon name="stethoscope" [size]="12"></app-icon>
-                    <span>{{ doc.specialization }}</span>
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <!-- Details -->
-            <div
-              class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2 text-xs"
-            >
-              <div
-                class="flex items-center justify-between text-slate-600 dark:text-slate-400"
-              >
-                <span>Department:</span>
-                <span class="font-medium text-slate-800 dark:text-slate-200">{{
-                  doc.departmentName || "General Clinical"
-                }}</span>
-              </div>
-              <div
-                class="flex items-center justify-between text-slate-600 dark:text-slate-400"
-              >
-                <span>Fee:</span>
-                <span class="font-bold text-slate-800 dark:text-slate-100">{{
-                  formatFee(doc.consultationFee)
-                }}</span>
-              </div>
-              <div
-                class="flex items-center justify-between text-slate-600 dark:text-slate-400"
-              >
-                <span>Phone:</span>
-                <span class="font-medium text-slate-800 dark:text-slate-200">{{
-                  doc.phone || "N/A"
-                }}</span>
-              </div>
-
-              <div class="pt-2">
-                <app-doctor-availability-badge
-                  [status]="doc.availabilityStatus"
-                  [nextSlotText]="
-                    doc.nextAvailableSlotText || doc.nextAvailableSlot
-                      ? 'Next: ' +
-                        (doc.nextAvailableSlotText || doc.nextAvailableSlot)
-                      : undefined
-                  "
-                  size="sm"
-                ></app-doctor-availability-badge>
-              </div>
-            </div>
-          </div>
-
-          <!-- Card Actions -->
-          <div
-            class="flex items-center gap-2 pt-3 border-t border-slate-100 dark:border-slate-800"
-          >
-            <button
-              type="button"
-              (click)="selectedDoctorForDetails.set(doc)"
-              class="flex-1 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 transition text-center cursor-pointer"
-            >
-              View Schedule
-            </button>
-            <button
-              type="button"
-              (click)="openBooking(doc)"
-              class="flex-1 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold shadow-xs transition text-center cursor-pointer"
-            >
-              Book Visit
-            </button>
-            <button
-              *ngIf="canManage()"
-              type="button"
-              (click)="selectedDoctorForSchedule.set(doc)"
-              title="Manage Recurring Hours"
-              class="p-2 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl text-slate-600 dark:text-slate-300 transition cursor-pointer"
-            >
-              <app-icon name="settings" [size]="16"></app-icon>
-            </button>
-          </div>
+      @if (isLoading()) {
+        <div class="py-12 text-center text-sm text-slate-400">
+          Loading doctor directory...
         </div>
-      </div>
+      }
+
+      @if (!isLoading() && paginatedDoctors().length === 0) {
+        <div class="py-8">
+          <app-empty-state
+            iconName="stethoscope"
+            title="No Doctors Found"
+            description="No clinical specialists match your department or search filter."
+          ></app-empty-state>
+        </div>
+      }
+
+      @if (!isLoading() && paginatedDoctors().length > 0) {
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          @for (doc of paginatedDoctors(); track doc) {
+            <div
+              class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md transition-all p-5 flex flex-col justify-between space-y-4"
+            >
+              <div>
+                <!-- Header with Avatar and Availability -->
+                <div class="flex items-start justify-between gap-3">
+                  <div class="flex items-center gap-3">
+                    <div
+                      class="w-12 h-12 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 text-white flex items-center justify-center font-bold text-lg shadow-sm"
+                    >
+                      {{ getInitials(doc.fullName) }}
+                    </div>
+                    <div>
+                      <h3
+                        class="font-bold text-slate-900 dark:text-white text-base"
+                      >
+                        {{ doc.fullName }}
+                      </h3>
+                      <p
+                        class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 flex items-center gap-1 mt-0.5"
+                      >
+                        <app-icon name="stethoscope" [size]="12"></app-icon>
+                        <span>{{ doc.specialization }}</span>
+                      </p>
+                    </div>
+                  </div>
+                </div>
+                <!-- Details -->
+                <div
+                  class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2 text-xs"
+                >
+                  <div
+                    class="flex items-center justify-between text-slate-600 dark:text-slate-400"
+                  >
+                    <span>Department:</span>
+                    <span
+                      class="font-medium text-slate-800 dark:text-slate-200"
+                      >{{ doc.departmentName || "General Clinical" }}</span
+                    >
+                  </div>
+                  <div
+                    class="flex items-center justify-between text-slate-600 dark:text-slate-400"
+                  >
+                    <span>Fee:</span>
+                    <span
+                      class="font-bold text-slate-800 dark:text-slate-100"
+                      >{{ formatFee(doc.consultationFee) }}</span
+                    >
+                  </div>
+                  <div
+                    class="flex items-center justify-between text-slate-600 dark:text-slate-400"
+                  >
+                    <span>Phone:</span>
+                    <span
+                      class="font-medium text-slate-800 dark:text-slate-200"
+                      >{{ doc.phone || "N/A" }}</span
+                    >
+                  </div>
+                  <div class="pt-2">
+                    <app-doctor-availability-badge
+                      [status]="doc.availabilityStatus"
+                      [nextSlotText]="
+                        doc.nextAvailableSlotText || doc.nextAvailableSlot
+                          ? 'Next: ' +
+                            (doc.nextAvailableSlotText || doc.nextAvailableSlot)
+                          : undefined
+                      "
+                      size="sm"
+                    ></app-doctor-availability-badge>
+                  </div>
+                </div>
+              </div>
+              <!-- Card Actions -->
+              <div
+                class="flex items-center gap-2 pt-3 border-t border-slate-100 dark:border-slate-800"
+              >
+                <button
+                  type="button"
+                  (click)="selectedDoctorForDetails.set(doc)"
+                  class="flex-1 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 transition text-center cursor-pointer"
+                >
+                  View Schedule
+                </button>
+                <button
+                  type="button"
+                  (click)="openBooking(doc)"
+                  class="flex-1 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold shadow-xs transition text-center cursor-pointer"
+                >
+                  Book Visit
+                </button>
+                @if (canManage()) {
+                  <button
+                    type="button"
+                    (click)="selectedDoctorForSchedule.set(doc)"
+                    title="Manage Recurring Hours"
+                    class="p-2 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl text-slate-600 dark:text-slate-300 transition cursor-pointer"
+                  >
+                    <app-icon name="settings" [size]="16"></app-icon>
+                  </button>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      }
 
       <!-- Pagination Strip -->
-      <div
-        *ngIf="totalPages() > 1"
-        class="flex items-center justify-between px-4 py-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400"
-      >
-        <div>Page {{ currentPage() }} of {{ totalPages() }}</div>
-        <div class="flex items-center gap-1">
-          <button
-            type="button"
-            [disabled]="currentPage() <= 1"
-            (click)="currentPage.set(currentPage() - 1)"
-            class="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
-          >
-            <app-icon name="chevron-left" [size]="14"></app-icon>
-          </button>
-          <button
-            type="button"
-            [disabled]="currentPage() >= totalPages()"
-            (click)="currentPage.set(currentPage() + 1)"
-            class="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
-          >
-            <app-icon name="chevron-right" [size]="14"></app-icon>
-          </button>
+      @if (totalPages() > 1) {
+        <div
+          class="flex items-center justify-between px-4 py-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400"
+        >
+          <div>Page {{ currentPage() }} of {{ totalPages() }}</div>
+          <div class="flex items-center gap-1">
+            <button
+              type="button"
+              [disabled]="currentPage() <= 1"
+              (click)="currentPage.set(currentPage() - 1)"
+              class="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
+            >
+              <app-icon name="chevron-left" [size]="14"></app-icon>
+            </button>
+            <button
+              type="button"
+              [disabled]="currentPage() >= totalPages()"
+              (click)="currentPage.set(currentPage() + 1)"
+              class="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 disabled:opacity-40 cursor-pointer"
+            >
+              <app-icon name="chevron-right" [size]="14"></app-icon>
+            </button>
+          </div>
         </div>
-      </div>
+      }
 
       <!-- Doctor Details Modal -->
       <app-doctor-details-modal

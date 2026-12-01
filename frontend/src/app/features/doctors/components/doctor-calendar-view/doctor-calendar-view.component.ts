@@ -10,7 +10,7 @@ import {
   signal,
   computed,
 } from "@angular/core";
-import { CommonModule } from "@angular/common";
+
 import { DoctorService } from "@core/services/doctor.service";
 import { DoctorAvailabilityDto, TimeSlotDto } from "@core/models/doctor.models";
 import { IconComponent } from "@shared/components/icon/icon.component";
@@ -26,7 +26,7 @@ interface DayOption {
 @Component({
   selector: "app-doctor-calendar-view",
   standalone: true,
-  imports: [CommonModule, IconComponent],
+  imports: [IconComponent],
   template: `
     <div class="space-y-5">
       <!-- Date Navigation Strip -->
@@ -74,97 +74,103 @@ interface DayOption {
 
         <!-- 7-Day Quick Strip -->
         <div class="grid grid-cols-7 gap-1.5 sm:gap-2">
-          <button
-            *ngFor="let day of upcomingDays"
-            type="button"
-            (click)="selectDate(day.iso)"
-            [class]="
-              'p-2 sm:p-2.5 rounded-xl border flex flex-col items-center gap-0.5 transition cursor-pointer ' +
-              (selectedDate === day.iso
-                ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
-                : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-indigo-300 text-slate-700 dark:text-slate-200')
-            "
-          >
-            <span
-              class="text-[10px] font-bold uppercase tracking-wider opacity-80"
+          @for (day of upcomingDays; track day) {
+            <button
+              type="button"
+              (click)="selectDate(day.iso)"
+              [class]="
+                'p-2 sm:p-2.5 rounded-xl border flex flex-col items-center gap-0.5 transition cursor-pointer ' +
+                (selectedDate === day.iso
+                  ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                  : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-indigo-300 text-slate-700 dark:text-slate-200')
+              "
             >
-              {{ day.dayName }}
-            </span>
-            <span class="text-sm sm:text-base font-bold">
-              {{ day.dayNum }}
-            </span>
-            <span class="text-[9px] opacity-75">
-              {{ day.monthName }}
-            </span>
-          </button>
+              <span
+                class="text-[10px] font-bold uppercase tracking-wider opacity-80"
+              >
+                {{ day.dayName }}
+              </span>
+              <span class="text-sm sm:text-base font-bold">
+                {{ day.dayNum }}
+              </span>
+              <span class="text-[9px] opacity-75">
+                {{ day.monthName }}
+              </span>
+            </button>
+          }
         </div>
       </div>
 
       <!-- Time Slots Grid Grouped by Session -->
       <div class="space-y-4">
-        <div
-          *ngIf="isLoading()"
-          class="py-8 text-center text-xs text-slate-400"
-        >
-          Loading available slots for {{ selectedDate }}...
-        </div>
-
-        <div
-          *ngIf="
-            !isLoading() &&
-            availability() &&
-            (!availability()?.slots || availability()?.slots?.length === 0)
-          "
-          class="p-6 bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-slate-200 dark:border-slate-800 text-center text-slate-500"
-        >
-          <app-icon
-            name="calendar"
-            [size]="32"
-            className="text-slate-400 mx-auto mb-2"
-          ></app-icon>
-          <p class="text-xs font-semibold">
-            No available consultation slots on this date.
-          </p>
-          <p class="text-[11px] text-slate-400 mt-0.5">
-            Please pick another date from the strip above.
-          </p>
-        </div>
-
-        <div *ngIf="!isLoading() && sessionKeys().length > 0" class="space-y-4">
-          <div *ngFor="let session of sessionKeys()" class="space-y-2">
-            <h4
-              class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5"
-            >
-              <app-icon name="clock" [size]="14"></app-icon>
-              <span>{{ session }}</span>
-            </h4>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <button
-                *ngFor="let slot of groupedSlots()[session]"
-                type="button"
-                [disabled]="!slot.isBookable"
-                (click)="onSlotClick(slot)"
-                [class]="
-                  'p-2.5 rounded-xl border text-xs font-medium flex items-center justify-between transition cursor-pointer ' +
-                  (!slot.isBookable
-                    ? 'bg-slate-100 dark:bg-slate-800 text-slate-400 border-slate-200 dark:border-slate-700 opacity-60 cursor-not-allowed'
-                    : selectedSlotTime === slot.startTime.substring(0, 5)
-                      ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
-                      : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-indigo-400 hover:bg-indigo-50/50')
-                "
-              >
-                <span
-                  >{{ slot.startTime.substring(0, 5) }} -
-                  {{ slot.endTime.substring(0, 5) }}</span
-                >
-                <app-icon
-                  [name]="slot.isBookable ? 'check' : 'x'"
-                  [size]="12"
-                ></app-icon>
-              </button>
-            </div>
+        @if (isLoading()) {
+          <div class="py-8 text-center text-xs text-slate-400">
+            Loading available slots for {{ selectedDate }}...
           </div>
-        </div>
+        }
+
+        @if (
+          !isLoading() &&
+          availability() &&
+          (!availability()?.slots || availability()?.slots?.length === 0)
+        ) {
+          <div
+            class="p-6 bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-slate-200 dark:border-slate-800 text-center text-slate-500"
+          >
+            <app-icon
+              name="calendar"
+              [size]="32"
+              className="text-slate-400 mx-auto mb-2"
+            ></app-icon>
+            <p class="text-xs font-semibold">
+              No available consultation slots on this date.
+            </p>
+            <p class="text-[11px] text-slate-400 mt-0.5">
+              Please pick another date from the strip above.
+            </p>
+          </div>
+        }
+
+        @if (!isLoading() && sessionKeys().length > 0) {
+          <div class="space-y-4">
+            @for (session of sessionKeys(); track session) {
+              <div class="space-y-2">
+                <h4
+                  class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5"
+                >
+                  <app-icon name="clock" [size]="14"></app-icon>
+                  <span>{{ session }}</span>
+                </h4>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  @for (slot of groupedSlots()[session]; track slot) {
+                    <button
+                      type="button"
+                      [disabled]="!slot.isBookable"
+                      (click)="onSlotClick(slot)"
+                      [class]="
+                        'p-2.5 rounded-xl border text-xs font-medium flex items-center justify-between transition cursor-pointer ' +
+                        (!slot.isBookable
+                          ? 'bg-slate-100 dark:bg-slate-800 text-slate-400 border-slate-200 dark:border-slate-700 opacity-60 cursor-not-allowed'
+                          : selectedSlotTime === slot.startTime.substring(0, 5)
+                            ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                            : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-indigo-400 hover:bg-indigo-50/50')
+                      "
+                    >
+                      <span
+                        >{{ slot.startTime.substring(0, 5) }} -
+                        {{ slot.endTime.substring(0, 5) }}</span
+                      >
+                      <app-icon
+                        [name]="slot.isBookable ? 'check' : 'x'"
+                        [size]="12"
+                      ></app-icon>
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        }
       </div>
     </div>
   `,

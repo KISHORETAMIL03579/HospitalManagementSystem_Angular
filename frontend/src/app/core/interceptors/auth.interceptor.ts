@@ -1,20 +1,50 @@
-import {
-  HttpInterceptorFn,
-  HttpErrorResponse,
-  HttpResponse,
-} from "@angular/common/http";
+import { HttpInterceptorFn, HttpErrorResponse } from "@angular/common/http";
 import { inject } from "@angular/core";
-import { catchError, tap, throwError } from "rxjs";
+import { catchError, throwError } from "rxjs";
 import { Router } from "@angular/router";
 import { AuthService } from "../services/auth.service";
-import { environment } from "../../../environments/environment";
+import { API_BASE_URL } from "../tokens/api.tokens";
+
+function isTrustedApiRequest(requestUrl: string, apiBaseUrl: string): boolean {
+  if (typeof window === "undefined" || !window.location?.origin) {
+    return false;
+  }
+
+  try {
+    const appOrigin = window.location.origin;
+    const trustedBase = new URL(apiBaseUrl, appOrigin);
+    const targetUrl = new URL(requestUrl, appOrigin);
+
+    if (targetUrl.origin !== trustedBase.origin) {
+      return false;
+    }
+
+    const normalizedBasePath = trustedBase.pathname.replace(/\/+$/, "");
+    if (!normalizedBasePath) {
+      return targetUrl.pathname.startsWith("/api/");
+    }
+
+    return (
+      targetUrl.pathname === normalizedBasePath ||
+      targetUrl.pathname.startsWith(`${normalizedBasePath}/`)
+    );
+  } catch {
+    return false;
+  }
+}
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const router = inject(Router);
   const authService = inject(AuthService);
+  const apiBaseUrl = inject(API_BASE_URL);
+
+  const isTrustedApi = isTrustedApiRequest(req.url, apiBaseUrl);
+  if (!isTrustedApi) {
+    return next(req);
+  }
+
   const token = authService.token() || localStorage.getItem("hms_token");
 
-  // Distributed Tracing: Attach or reuse X-Correlation-ID
   const correlationId =
     req.headers.get("X-Correlation-ID") ||
     (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
@@ -28,52 +58,18 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     },
   });
 
-  if (!environment.production) {
-    console.log(
-      `[HMS HTTP] --> ${req.method} ${req.url} [Trace: ${correlationId}]${token ? " (Bearer token attached)" : " (No token)"}`,
-    );
-  }
-
   return next(authReq).pipe(
-    tap((event) => {
-      if (!environment.production && event instanceof HttpResponse) {
-        const respCorrId =
-          event.headers.get("X-Correlation-ID") || correlationId;
-        console.log(
-          `[HMS HTTP] <-- ${event.status} ${req.method} ${req.url} [Trace: ${respCorrId}]`,
-        );
-      }
-    }),
     catchError((error: HttpErrorResponse) => {
-      const respCorrId =
-        error.error?.correlationId ||
-        error.headers?.get("X-Correlation-ID") ||
-        correlationId;
-
-      console.error(
-        `[HMS HTTP] <-- Error ${error.status} ${req.method} ${req.url} [Trace: ${respCorrId}]:`,
-        error.error || error.message,
-      );
-
-      if (error.status === 429) {
-        console.warn(
-          `[HMS HTTP] Rate limit exceeded (HTTP 429). Please slow down your requests. [Trace: ${respCorrId}]`,
-        );
-      }
-
-      // Avoid redirecting if the 401 originated from login attempt itself
       const isAuthEndpoint =
         req.url.includes("/auth/login") || req.url.includes("/auth/refresh");
 
       if (error.status === 401 && !isAuthEndpoint) {
-        console.warn(
-          `[HMS HTTP] 401 Unauthorized encountered. Clearing session and redirecting to /login. [Trace: ${respCorrId}]`,
-        );
         authService.clearSession();
         if (router.url !== "/login") {
           router.navigate(["/login"]);
         }
       }
+
       return throwError(() => error);
     }),
   );

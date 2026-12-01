@@ -12,6 +12,9 @@ import {
   ChangePasswordRequest,
   AdminUserDto,
   StaffRegistrationRequest,
+  RegistrationStatusType,
+  isPendingStatus,
+  isRejectedStatus,
 } from "../models/auth.models";
 
 import { API_BASE_URL } from "../tokens/api.tokens";
@@ -84,41 +87,90 @@ export class AuthService {
   }
 
   clearSession(): void {
-    console.log("[HMS AuthService] Clearing session state and tokens.");
-    localStorage.removeItem("hms_token");
-    localStorage.removeItem("hms_refresh_token");
-    localStorage.removeItem("hms_user");
+    if (typeof localStorage !== "undefined") {
+      localStorage.removeItem("hms_token");
+      localStorage.removeItem("hms_refresh_token");
+      localStorage.removeItem("hms_user");
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const key = localStorage.key(i);
+        if (key?.startsWith("careflow_notifications_")) {
+          localStorage.removeItem(key);
+        }
+      }
+    }
     this.token.set(null);
     this.currentUser.set(null);
     this.roles$ = undefined;
   }
 
+  private canEstablishSession(
+    res: AuthResponse | null | undefined,
+  ): res is AuthResponse {
+    if (!res?.token || !res?.user) {
+      return false;
+    }
+
+    const userRecord = res.user as UserDto & {
+      isActive?: boolean;
+      status?: RegistrationStatusType | string | number;
+      approvalStatus?: RegistrationStatusType | string | number;
+    };
+
+    if (userRecord.isActive === false) {
+      return false;
+    }
+
+    const statusValue = userRecord.approvalStatus ?? userRecord.status;
+    if (statusValue !== undefined && statusValue !== null) {
+      const normalized = String(statusValue).trim().toLowerCase();
+      if (
+        isPendingStatus(statusValue as RegistrationStatusType) ||
+        isRejectedStatus(statusValue as RegistrationStatusType) ||
+        normalized === "inactive" ||
+        normalized === "disabled"
+      ) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  private setSession(res: AuthResponse): boolean {
+    if (!this.canEstablishSession(res)) {
+      this.clearSession();
+      return false;
+    }
+
+    localStorage.setItem("hms_token", res.token);
+    if (res.refreshToken) {
+      localStorage.setItem("hms_refresh_token", res.refreshToken);
+    } else {
+      localStorage.removeItem("hms_refresh_token");
+    }
+    localStorage.setItem("hms_user", JSON.stringify(res.user));
+    this.token.set(res.token);
+    this.currentUser.set(res.user);
+    return true;
+  }
+
   refreshCurrentUser(): void {
     const currentToken = this.token();
     if (!currentToken) {
-      console.log("[HMS AuthService] No active session token found in state.");
       return;
     }
 
-    console.log(
-      "[HMS AuthService] Found session token, validating via GET /auth/me...",
-    );
     this.getCurrentUser().subscribe({
       next: (user) => {
-        console.log(
-          "[HMS AuthService] Session valid. Active user:",
-          user.username,
-          `(${user.roleName})`,
-        );
+        const userRecord = user as UserDto & { isActive?: boolean };
+        if (userRecord?.isActive === false) {
+          this.clearSession();
+          return;
+        }
         this.currentUser.set(user);
         localStorage.setItem("hms_user", JSON.stringify(user));
       },
       error: (err) => {
-        console.warn(
-          "[HMS AuthService] /auth/me validation returned error:",
-          err?.status,
-          err?.message,
-        );
         if (err?.status === 401) {
           this.clearSession();
         }
@@ -127,36 +179,15 @@ export class AuthService {
   }
 
   login(credentials: LoginRequest): Observable<AuthResponse> {
-    console.log(
-      `[HMS AuthService] POST ${this.baseUrl}/auth/login for user:`,
-      credentials.usernameOrEmail,
-    );
     this.isLoading.set(true);
     return this.http
       .post<AuthResponse>(`${this.baseUrl}/auth/login`, credentials)
       .pipe(
         tap((res) => {
-          console.log(
-            "[HMS AuthService] Login successful! Response payload:",
-            res,
-          );
-          localStorage.setItem("hms_token", res.token);
-          if (res.refreshToken) {
-            localStorage.setItem("hms_refresh_token", res.refreshToken);
-          }
-          localStorage.setItem("hms_user", JSON.stringify(res.user));
-          this.token.set(res.token);
-          this.currentUser.set(res.user);
+          this.setSession(res);
           this.isLoading.set(false);
-          console.log(
-            "[HMS AuthService] Auth state established. Authenticated:",
-            this.isAuthenticated(),
-            "User:",
-            this.currentUser()?.username,
-          );
         }),
         catchError((err) => {
-          console.error("[HMS AuthService] Login request failed:", err);
           this.isLoading.set(false);
           return throwError(() => err);
         }),
@@ -168,9 +199,7 @@ export class AuthService {
       .post<AuthResponse>(`${this.baseUrl}/auth/register`, data)
       .pipe(
         tap((res) => {
-          localStorage.setItem("hms_token", res.token);
-          localStorage.setItem("hms_user", JSON.stringify(res.user));
-          this.currentUser.set(res.user);
+          this.setSession(res);
         }),
       );
   }
@@ -234,7 +263,6 @@ export class AuthService {
   }
 
   logout(): void {
-    console.log("[HMS AuthService] Logging out user.");
     this.clearSession();
     this.router.navigate(["/login"]);
   }

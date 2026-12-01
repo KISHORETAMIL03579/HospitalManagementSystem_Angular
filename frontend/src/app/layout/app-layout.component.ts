@@ -1,6 +1,5 @@
 import { Component, inject, signal, computed, effect } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { CommonModule } from "@angular/common";
 import { Router, RouterModule, NavigationEnd } from "@angular/router";
 import { filter } from "rxjs";
 import { AuthService } from "@core/services/auth.service";
@@ -8,25 +7,12 @@ import { SettingsService } from "@core/services/settings.service";
 import { formatRoleDisplay } from "@core/models/auth.models";
 import { IconComponent } from "@shared/components/icon/icon.component";
 import { NotificationBellComponent } from "./notification-bell/notification-bell.component";
+import {
+  SidebarNavItem,
+  SidebarNavItemComponent,
+} from "./sidebar-nav-item.component";
 
-interface NavSubItem {
-  label: string;
-  path: string;
-  icon: string;
-  badge?: string;
-}
-
-interface NavItem {
-  label: string;
-  path: string;
-  icon: string;
-  roles?: readonly string[];
-  badge?: string;
-  disabled?: boolean;
-  children?: NavSubItem[];
-}
-
-const NAV_ITEMS: NavItem[] = [
+const NAV_ITEMS: SidebarNavItem[] = [
   {
     label: "Dashboard",
     path: "/",
@@ -194,10 +180,10 @@ function normalizeRole(
   selector: "app-layout",
   standalone: true,
   imports: [
-    CommonModule,
     RouterModule,
     IconComponent,
     NotificationBellComponent,
+    SidebarNavItemComponent,
   ],
   template: `
     <div
@@ -232,29 +218,38 @@ function normalizeRole(
           class="cf-sidebar-scroll flex flex-1 flex-col justify-between overflow-y-auto px-3 py-2.5"
         >
           <div class="space-y-0.5">
-            <ng-container *ngFor="let item of primaryNavItems()">
-              <ng-container
-                *ngTemplateOutlet="
-                  navItemTemplate;
-                  context: { item: item, isMobile: false }
+            @for (item of primaryNavItems(); track item.path) {
+              <app-sidebar-nav-item
+                [item]="item"
+                [isDropdownOpen]="isAdminDropdownOpen()"
+                [isAdminActive]="isAdminActive()"
+                [isSubActiveFn]="isSubActive"
+                [isRouteActiveFn]="isRouteActive"
+                (toggleDropdown)="
+                  isAdminDropdownOpen.set(!isAdminDropdownOpen())
                 "
-              ></ng-container>
-            </ng-container>
+                (itemSelected)="closeMobileNav()"
+              ></app-sidebar-nav-item>
+            }
           </div>
 
-          <div
-            *ngIf="bottomNavItems().length > 0"
-            class="mt-2 pt-2 border-t border-slate-800/80 space-y-0.5"
-          >
-            <ng-container *ngFor="let item of bottomNavItems()">
-              <ng-container
-                *ngTemplateOutlet="
-                  navItemTemplate;
-                  context: { item: item, isMobile: false }
-                "
-              ></ng-container>
-            </ng-container>
-          </div>
+          @if (bottomNavItems().length > 0) {
+            <div class="mt-2 pt-2 border-t border-slate-800/80 space-y-0.5">
+              @for (item of bottomNavItems(); track item.path) {
+                <app-sidebar-nav-item
+                  [item]="item"
+                  [isDropdownOpen]="isAdminDropdownOpen()"
+                  [isAdminActive]="isAdminActive()"
+                  [isSubActiveFn]="isSubActive"
+                  [isRouteActiveFn]="isRouteActive"
+                  (toggleDropdown)="
+                    isAdminDropdownOpen.set(!isAdminDropdownOpen())
+                  "
+                  (itemSelected)="closeMobileNav()"
+                ></app-sidebar-nav-item>
+              }
+            </div>
+          }
         </nav>
 
         <!-- User Footer -->
@@ -297,13 +292,14 @@ function normalizeRole(
       </aside>
 
       <!-- Mobile Navigation Backdrop -->
-      <button
-        *ngIf="isMobileNavOpen()"
-        type="button"
-        aria-label="Close navigation menu"
-        class="fixed inset-0 z-40 bg-slate-950/60 md:hidden border-0 cursor-default"
-        (click)="closeMobileNav()"
-      ></button>
+      @if (isMobileNavOpen()) {
+        <button
+          type="button"
+          aria-label="Close navigation menu"
+          class="fixed inset-0 z-40 bg-slate-950/60 md:hidden border-0 cursor-default"
+          (click)="closeMobileNav()"
+        ></button>
+      }
 
       <!-- Mobile Sidebar -->
       <aside
@@ -345,29 +341,38 @@ function normalizeRole(
           class="cf-sidebar-scroll flex flex-1 flex-col justify-between overflow-y-auto px-3 py-2.5"
         >
           <div class="space-y-0.5">
-            <ng-container *ngFor="let item of primaryNavItems()">
-              <ng-container
-                *ngTemplateOutlet="
-                  navItemTemplate;
-                  context: { item: item, isMobile: true }
+            @for (item of primaryNavItems(); track item.path) {
+              <app-sidebar-nav-item
+                [item]="item"
+                [isDropdownOpen]="isAdminDropdownOpen()"
+                [isAdminActive]="isAdminActive()"
+                [isSubActiveFn]="isSubActive"
+                [isRouteActiveFn]="isRouteActive"
+                (toggleDropdown)="
+                  isAdminDropdownOpen.set(!isAdminDropdownOpen())
                 "
-              ></ng-container>
-            </ng-container>
+                (itemSelected)="closeMobileNav()"
+              ></app-sidebar-nav-item>
+            }
           </div>
 
-          <div
-            *ngIf="bottomNavItems().length > 0"
-            class="mt-2 pt-2 border-t border-slate-800/80 space-y-0.5"
-          >
-            <ng-container *ngFor="let item of bottomNavItems()">
-              <ng-container
-                *ngTemplateOutlet="
-                  navItemTemplate;
-                  context: { item: item, isMobile: true }
-                "
-              ></ng-container>
-            </ng-container>
-          </div>
+          @if (bottomNavItems().length > 0) {
+            <div class="mt-2 pt-2 border-t border-slate-800/80 space-y-0.5">
+              @for (item of bottomNavItems(); track item.path) {
+                <app-sidebar-nav-item
+                  [item]="item"
+                  [isDropdownOpen]="isAdminDropdownOpen()"
+                  [isAdminActive]="isAdminActive()"
+                  [isSubActiveFn]="isSubActive"
+                  [isRouteActiveFn]="isRouteActive"
+                  (toggleDropdown)="
+                    isAdminDropdownOpen.set(!isAdminDropdownOpen())
+                  "
+                  (itemSelected)="closeMobileNav()"
+                ></app-sidebar-nav-item>
+              }
+            </div>
+          }
         </nav>
 
         <div
@@ -457,22 +462,22 @@ function normalizeRole(
               "
               class="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition-all hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-slate-600 dark:hover:bg-slate-700 dark:hover:text-white cursor-pointer"
             >
-              <ng-container *ngIf="isDark()">
+              @if (isDark()) {
                 <app-icon
                   name="sun"
                   [size]="16"
                   className="text-amber-400"
                 ></app-icon>
                 <span class="hidden sm:inline">Light</span>
-              </ng-container>
-              <ng-container *ngIf="!isDark()">
+              }
+              @if (!isDark()) {
                 <app-icon
                   name="moon"
                   [size]="16"
                   className="text-indigo-600 dark:text-indigo-400"
                 ></app-icon>
                 <span class="hidden sm:inline">Dark</span>
-              </ng-container>
+              }
             </button>
           </div>
         </header>
@@ -486,137 +491,6 @@ function normalizeRole(
         </main>
       </div>
     </div>
-
-    <!-- Nav Item Template -->
-    <ng-template #navItemTemplate let-item="item" let-isMobile="isMobile">
-      <!-- Item with sub-items (Administration) -->
-      <div
-        *ngIf="item.children && item.children.length > 0"
-        class="space-y-0.5"
-      >
-        <button
-          type="button"
-          (click)="isAdminDropdownOpen.set(!isAdminDropdownOpen())"
-          [attr.aria-expanded]="isAdminDropdownOpen()"
-          class="w-full h-10 flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors text-left cursor-pointer"
-          [ngClass]="
-            isAdminActive()
-              ? 'bg-slate-800/90 text-white font-semibold'
-              : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
-          "
-        >
-          <span class="flex min-w-0 items-center gap-3">
-            <app-icon
-              [name]="item.icon"
-              [size]="18"
-              [className]="isAdminActive() ? 'text-blue-400' : 'text-slate-400'"
-            ></app-icon>
-            <span class="truncate">{{ item.label }}</span>
-          </span>
-
-          <span class="flex items-center gap-1.5 shrink-0 text-slate-400">
-            <span
-              *ngIf="item.badge"
-              class="rounded border border-slate-700 bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold text-slate-400"
-            >
-              {{ item.badge }}
-            </span>
-            <app-icon
-              [name]="isAdminDropdownOpen() ? 'chevron-down' : 'chevron-right'"
-              [size]="16"
-            ></app-icon>
-          </span>
-        </button>
-
-        <div
-          *ngIf="isAdminDropdownOpen()"
-          class="ml-5 pl-3 border-l border-slate-700/80 space-y-0.5 py-0.5 animate-in fade-in slide-in-from-top-1 duration-150"
-        >
-          <a
-            *ngFor="let sub of item.children"
-            [routerLink]="sub.path"
-            (click)="closeMobileNav()"
-            class="h-9 flex items-center justify-between gap-2.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer"
-            [ngClass]="
-              isSubActive(sub.path)
-                ? 'bg-blue-600 text-white shadow-sm font-semibold'
-                : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
-            "
-          >
-            <span class="flex min-w-0 items-center gap-2.5">
-              <app-icon
-                [name]="sub.icon"
-                [size]="16"
-                [className]="
-                  isSubActive(sub.path) ? 'text-white' : 'text-slate-400'
-                "
-              ></app-icon>
-              <span class="truncate">{{ sub.label }}</span>
-            </span>
-            <span
-              *ngIf="sub.badge"
-              class="shrink-0 rounded border border-slate-700 bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold text-slate-400"
-            >
-              {{ sub.badge }}
-            </span>
-          </a>
-        </div>
-      </div>
-
-      <!-- Item Disabled / Coming soon -->
-      <div
-        *ngIf="!item.children && (item.disabled || item.badge === 'Soon')"
-        role="link"
-        aria-disabled="true"
-        title="Coming soon"
-        class="h-10 flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-500 opacity-60 cursor-not-allowed select-none"
-      >
-        <span class="flex min-w-0 items-center gap-3">
-          <app-icon
-            [name]="item.icon"
-            [size]="18"
-            className="text-slate-500"
-          ></app-icon>
-          <span class="truncate">{{ item.label }}</span>
-        </span>
-        <span
-          *ngIf="item.badge"
-          class="shrink-0 rounded-md border border-slate-700/80 bg-slate-800/70 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400"
-        >
-          {{ item.badge }}
-        </span>
-      </div>
-
-      <!-- Normal Route Item -->
-      <a
-        *ngIf="!item.children && !item.disabled && item.badge !== 'Soon'"
-        [routerLink]="item.path"
-        (click)="closeMobileNav()"
-        class="h-10 flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors cursor-pointer"
-        [ngClass]="
-          isRouteActive(item.path)
-            ? 'bg-blue-600 text-white shadow-sm font-semibold'
-            : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
-        "
-      >
-        <span class="flex min-w-0 items-center gap-3">
-          <app-icon
-            [name]="item.icon"
-            [size]="18"
-            [className]="
-              isRouteActive(item.path) ? 'text-white' : 'text-slate-400'
-            "
-          ></app-icon>
-          <span class="truncate">{{ item.label }}</span>
-        </span>
-        <span
-          *ngIf="item.badge"
-          class="shrink-0 rounded border border-slate-700 bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold text-slate-400"
-        >
-          {{ item.badge }}
-        </span>
-      </a>
-    </ng-template>
   `,
 })
 export class AppLayoutComponent {
@@ -699,21 +573,21 @@ export class AppLayoutComponent {
     return formatRoleDisplay(roleName, role);
   }
 
-  isRouteActive(path: string): boolean {
+  readonly isRouteActive = (path: string): boolean => {
     const current = this.currentUrl().split("?")[0];
     if (path === "/") return current === "/";
     return current === path || current.startsWith(`${path}/`);
-  }
+  };
 
   isAdminActive(): boolean {
     return this.currentUrl().startsWith("/admin");
   }
 
-  isSubActive(subPath: string): boolean {
+  readonly isSubActive = (subPath: string): boolean => {
     const current = this.currentUrl().split("?")[0];
     if (subPath === "/admin") return current === "/admin";
     return current === subPath || current.startsWith(`${subPath}/`);
-  }
+  };
 
   closeMobileNav(): void {
     this.isMobileNavOpen.set(false);

@@ -71,5 +71,210 @@ public class StaffRegistrationServiceTests
         await Assert.ThrowsAsync<KeyNotFoundException>(() =>
             _staffRegistrationService.ApproveStaffRegistrationRequestAsync(999, 1, new ApproveStaffRequest()));
     }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task SubmitStaffRegistrationRequestAsync_WithBlankInvitation_ShouldThrowInvalidOperationException(string blankCode)
+    {
+        var request = new SubmitStaffRegistrationRequest
+        {
+            FullName = "Test Applicant",
+            Email = "applicant@hospital.com",
+            Username = "tapplicant",
+            Password = "Password123!",
+            ConfirmPassword = "Password123!",
+            InvitationCode = blankCode
+        };
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _staffRegistrationService.SubmitStaffRegistrationRequestAsync(request));
+
+        Assert.Equal("Invitation code is required for staff registration.", ex.Message);
+    }
+
+    [Fact]
+    public async Task SubmitStaffRegistrationRequestAsync_WithInvalidInvitation_ShouldThrowInvalidOperationException()
+    {
+        var request = new SubmitStaffRegistrationRequest
+        {
+            FullName = "Test Applicant",
+            Email = "applicant@hospital.com",
+            Username = "tapplicant",
+            Password = "Password123!",
+            ConfirmPassword = "Password123!",
+            InvitationCode = "INVALID-CODE"
+        };
+
+        _userRepositoryMock.Setup(r => r.GetInvitationByCodeAsync("INVALID-CODE", It.IsAny<CancellationToken>()))
+            .ReturnsAsync((InvitationCode?)null);
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _staffRegistrationService.SubmitStaffRegistrationRequestAsync(request));
+
+        Assert.Equal("Invalid or expired invitation code.", ex.Message);
+    }
+
+    [Fact]
+    public async Task SubmitStaffRegistrationRequestAsync_WithExpiredInvitation_ShouldThrowInvalidOperationException()
+    {
+        var request = new SubmitStaffRegistrationRequest
+        {
+            FullName = "Test Applicant",
+            Email = "applicant@hospital.com",
+            Username = "tapplicant",
+            Password = "Password123!",
+            ConfirmPassword = "Password123!",
+            InvitationCode = "EXPIRED-CODE"
+        };
+
+        var expiredInvitation = new InvitationCode
+        {
+            InvitationCodeId = 8,
+            Code = "EXPIRED-CODE",
+            TargetRoleId = 2,
+            ExpiresAt = DateTime.UtcNow.AddDays(-1),
+            IsUsed = false
+        };
+
+        _userRepositoryMock.Setup(r => r.GetInvitationByCodeAsync("EXPIRED-CODE", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(expiredInvitation);
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _staffRegistrationService.SubmitStaffRegistrationRequestAsync(request));
+
+        Assert.Equal("Invalid or expired invitation code.", ex.Message);
+    }
+
+    [Fact]
+    public async Task SubmitStaffRegistrationRequestAsync_WithUsedInvitation_ShouldThrowInvalidOperationException()
+    {
+        var request = new SubmitStaffRegistrationRequest
+        {
+            FullName = "Test Applicant",
+            Email = "applicant@hospital.com",
+            Username = "tapplicant",
+            Password = "Password123!",
+            ConfirmPassword = "Password123!",
+            InvitationCode = "USED-CODE"
+        };
+
+        var usedInvitation = new InvitationCode
+        {
+            InvitationCodeId = 9,
+            Code = "USED-CODE",
+            TargetRoleId = 2,
+            ExpiresAt = DateTime.UtcNow.AddDays(5),
+            IsUsed = true
+        };
+
+        _userRepositoryMock.Setup(r => r.GetInvitationByCodeAsync("USED-CODE", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(usedInvitation);
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _staffRegistrationService.SubmitStaffRegistrationRequestAsync(request));
+
+        Assert.Equal("Invalid or expired invitation code.", ex.Message);
+    }
+
+    [Fact]
+    public async Task SubmitStaffRegistrationRequestAsync_WithMismatchedBoundEmail_ShouldThrowInvalidOperationException()
+    {
+        var request = new SubmitStaffRegistrationRequest
+        {
+            FullName = "Test Applicant",
+            Email = "wrong.email@hospital.com",
+            Username = "tapplicant",
+            Password = "Password123!",
+            ConfirmPassword = "Password123!",
+            InvitationCode = "BOUND-EMAIL"
+        };
+
+        var boundInvitation = new InvitationCode
+        {
+            InvitationCodeId = 10,
+            Code = "BOUND-EMAIL",
+            TargetRoleId = 2,
+            TargetRole = new Role { RoleId = 2, Name = "Doctor", Level = 80 },
+            BoundEmail = "expected@hospital.com",
+            ExpiresAt = DateTime.UtcNow.AddDays(5),
+            IsUsed = false
+        };
+
+        _userRepositoryMock.Setup(r => r.GetInvitationByCodeAsync("BOUND-EMAIL", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(boundInvitation);
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _staffRegistrationService.SubmitStaffRegistrationRequestAsync(request));
+
+        Assert.Equal("Invitation code is restricted to a specific email address.", ex.Message);
+    }
+
+    [Fact]
+    public async Task SubmitStaffRegistrationRequestAsync_WithMismatchedBoundEmployeeId_ShouldThrowInvalidOperationException()
+    {
+        var request = new SubmitStaffRegistrationRequest
+        {
+            FullName = "Test Applicant",
+            Email = "applicant@hospital.com",
+            Username = "tapplicant",
+            EmployeeId = "EMP-99999",
+            Password = "Password123!",
+            ConfirmPassword = "Password123!",
+            InvitationCode = "BOUND-EMP"
+        };
+
+        var boundInvitation = new InvitationCode
+        {
+            InvitationCodeId = 11,
+            Code = "BOUND-EMP",
+            TargetRoleId = 2,
+            TargetRole = new Role { RoleId = 2, Name = "Doctor", Level = 80 },
+            BoundEmployeeId = "EMP-00100",
+            ExpiresAt = DateTime.UtcNow.AddDays(5),
+            IsUsed = false
+        };
+
+        _userRepositoryMock.Setup(r => r.GetInvitationByCodeAsync("BOUND-EMP", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(boundInvitation);
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _staffRegistrationService.SubmitStaffRegistrationRequestAsync(request));
+
+        Assert.Equal("Invitation code is restricted to a specific employee ID.", ex.Message);
+    }
+
+    [Fact]
+    public async Task SubmitStaffRegistrationRequestAsync_WithMismatchedRequestedRole_ShouldThrowInvalidOperationException()
+    {
+        var request = new SubmitStaffRegistrationRequest
+        {
+            FullName = "Test Applicant",
+            Email = "applicant@hospital.com",
+            Username = "tapplicant",
+            Password = "Password123!",
+            ConfirmPassword = "Password123!",
+            InvitationCode = "NURSE-ICU",
+            RequestedRoleId = 1
+        };
+
+        var nurseInvitation = new InvitationCode
+        {
+            InvitationCodeId = 12,
+            Code = "NURSE-ICU",
+            TargetRoleId = 5,
+            TargetRole = new Role { RoleId = 5, Name = "Nurse", Level = 60 },
+            ExpiresAt = DateTime.UtcNow.AddDays(5),
+            IsUsed = false
+        };
+
+        _userRepositoryMock.Setup(r => r.GetInvitationByCodeAsync("NURSE-ICU", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(nurseInvitation);
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _staffRegistrationService.SubmitStaffRegistrationRequestAsync(request));
+
+        Assert.Equal("Invitation code is not valid for the requested role.", ex.Message);
+    }
 }
 

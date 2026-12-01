@@ -1,5 +1,5 @@
 import { Component, Output, EventEmitter, inject, signal } from "@angular/core";
-import { CommonModule } from "@angular/common";
+
 import { FormsModule } from "@angular/forms";
 import { PatientService } from "@core/services/patient.service";
 import {
@@ -13,12 +13,7 @@ import { PhoneNumberInputComponent } from "@shared/components/phone-input/phone-
 @Component({
   selector: "app-patient-form",
   standalone: true,
-  imports: [
-    CommonModule,
-    FormsModule,
-    IconComponent,
-    PhoneNumberInputComponent,
-  ],
+  imports: [FormsModule, IconComponent, PhoneNumberInputComponent],
   template: `
     <div
       class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-6 max-w-3xl mx-auto"
@@ -41,32 +36,34 @@ import { PhoneNumberInputComponent } from "@shared/components/phone-input/phone-
         </div>
       </div>
 
-      <div
-        *ngIf="isSuccess()"
-        class="mb-6 p-4 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-lg flex items-center gap-3 text-emerald-800 dark:text-emerald-300 text-sm"
-      >
-        <app-icon
-          name="check-circle"
-          [size]="20"
-          className="text-emerald-600"
-        ></app-icon>
-        <span
-          >Patient registered successfully with a new Medical Record Number
-          (MRN)!</span
+      @if (isSuccess()) {
+        <div
+          class="mb-6 p-4 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-lg flex items-center gap-3 text-emerald-800 dark:text-emerald-300 text-sm"
         >
-      </div>
+          <app-icon
+            name="check-circle"
+            [size]="20"
+            className="text-emerald-600"
+          ></app-icon>
+          <span
+            >Patient registered successfully with a new Medical Record Number
+            (MRN)!</span
+          >
+        </div>
+      }
 
-      <div
-        *ngIf="errorMessage()"
-        class="mb-6 p-4 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-lg flex items-center gap-3 text-rose-800 dark:text-rose-300 text-sm"
-      >
-        <app-icon
-          name="alert-circle"
-          [size]="20"
-          className="text-rose-600"
-        ></app-icon>
-        <span>{{ errorMessage() }}</span>
-      </div>
+      @if (errorMessage()) {
+        <div
+          class="mb-6 p-4 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-lg flex items-center gap-3 text-rose-800 dark:text-rose-300 text-sm"
+        >
+          <app-icon
+            name="alert-circle"
+            [size]="20"
+            className="text-rose-600"
+          ></app-icon>
+          <span>{{ errorMessage() }}</span>
+        </div>
+      }
 
       <form (ngSubmit)="onSubmit()" class="space-y-6">
         <!-- Personal Demographics -->

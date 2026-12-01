@@ -7,7 +7,6 @@ import {
   computed,
   inject,
 } from "@angular/core";
-import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { DateTime } from "luxon";
 import {
@@ -34,7 +33,7 @@ interface DayCell {
 @Component({
   selector: "app-appointment-calendar-view",
   standalone: true,
-  imports: [CommonModule, FormsModule, IconComponent, StatusBadgeComponent],
+  imports: [FormsModule, IconComponent, StatusBadgeComponent],
   template: `
     <div
       class="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 p-4 sm:p-6 rounded-3xl border border-slate-200 dark:border-slate-800 space-y-6 shadow-xs transition-colors"
@@ -193,9 +192,9 @@ interface DayCell {
                 class="bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-full pl-4 pr-9 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer appearance-none min-w-[170px] shadow-2xs"
               >
                 <option value="ALL">All doctors</option>
-                <option *ngFor="let doc of doctors()" [value]="doc.doctorId">
-                  Dr. {{ doc.fullName }}
-                </option>
+                @for (doc of doctors(); track doc) {
+                  <option [value]="doc.doctorId">Dr. {{ doc.fullName }}</option>
+                }
               </select>
               <app-icon
                 name="chevron-down"
@@ -233,16 +232,18 @@ interface DayCell {
           </div>
 
           <!-- Clear Filters Action -->
-          <div *ngIf="hasActiveFilters()" class="pt-5">
-            <button
-              type="button"
-              (click)="clearFilters()"
-              class="px-3.5 py-1.5 rounded-full text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 hover:bg-rose-100 transition cursor-pointer flex items-center gap-1.5 shadow-2xs"
-            >
-              <app-icon name="x" [size]="12"></app-icon>
-              <span>Clear filters</span>
-            </button>
-          </div>
+          @if (hasActiveFilters()) {
+            <div class="pt-5">
+              <button
+                type="button"
+                (click)="clearFilters()"
+                class="px-3.5 py-1.5 rounded-full text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 hover:bg-rose-100 transition cursor-pointer flex items-center gap-1.5 shadow-2xs"
+              >
+                <app-icon name="x" [size]="12"></app-icon>
+                <span>Clear filters</span>
+              </button>
+            </div>
+          }
         </div>
 
         <!-- Calendar View Switcher (Month | Week | Day) -->
@@ -295,228 +296,240 @@ interface DayCell {
       </div>
 
       <!-- 5. Calendar Grid (Month View) -->
-      <div *ngIf="granularity() === 'month'" class="space-y-3">
-        <!-- Weekday Headers -->
-        <div
-          class="grid grid-cols-7 text-center text-xs font-semibold text-slate-500 dark:text-slate-400 py-1"
-        >
-          <div *ngFor="let dayName of weekDayNames">
-            {{ dayName }}
-          </div>
-        </div>
-
-        <!-- Month Day Cells (Rounded individual boxes with gap) -->
-        <div class="grid grid-cols-7 gap-2">
+      @if (granularity() === "month") {
+        <div class="space-y-3">
+          <!-- Weekday Headers -->
           <div
-            *ngFor="let cell of monthCells()"
-            (click)="onDayCellClick(cell)"
-            [class]="
-              'min-h-[100px] sm:min-h-[115px] p-2 sm:p-2.5 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between relative group select-none ' +
-              (cell.isSelected
-                ? 'bg-blue-50/90 dark:bg-blue-950/80 border-2 border-blue-600 dark:border-blue-400 text-blue-950 dark:text-blue-100 font-bold shadow-md z-10'
-                : !cell.isCurrentMonth
-                  ? 'bg-slate-50/40 dark:bg-slate-900/40 border-slate-100 dark:border-slate-800 opacity-40 text-slate-400 dark:text-slate-600'
-                  : 'bg-slate-50/80 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 hover:border-blue-400 dark:hover:border-slate-500 text-slate-800 dark:text-white shadow-2xs')
-            "
+            class="grid grid-cols-7 text-center text-xs font-semibold text-slate-500 dark:text-slate-400 py-1"
           >
-            <!-- Top Row: Day Number (Always visible) -->
-            <div class="flex items-center justify-between">
-              <span
-                [class]="
-                  'text-xs font-bold ' +
-                  (cell.isSelected
-                    ? 'text-blue-900 dark:text-blue-300 font-extrabold'
-                    : cell.isToday
-                      ? 'text-blue-600 dark:text-blue-400 font-extrabold'
-                      : '')
-                "
-              >
-                {{ cell.dayNumber }}
-              </span>
-
-              <!-- Dot if appointments exist -->
-              <span
-                *ngIf="cell.appointments.length > 0 && !cell.isSelected"
-                class="w-1.5 h-1.5 rounded-full bg-blue-600 dark:bg-blue-400"
-              ></span>
-            </div>
-
-            <!-- Bottom Area: Max 2 appointment pills with time & short patient label + "+N more" button -->
-            <div class="space-y-1 mt-auto overflow-hidden">
-              <div
-                *ngFor="let apt of cell.appointments.slice(0, 2)"
-                (click)="onAppointmentClick(apt, $event)"
-                [class]="
-                  'px-2 py-0.5 rounded-md text-[10px] font-medium tracking-tight truncate border cursor-pointer hover:opacity-90 transition flex items-center gap-1 ' +
-                  getAppointmentPillClass(apt.status, cell.isSelected)
-                "
-                [title]="
-                  apt.patientName +
-                  ' with Dr. ' +
-                  apt.doctorName +
-                  ' (' +
-                  (apt.timeSlot || 'Scheduled') +
-                  ') - ' +
-                  (apt.reason || 'Consultation')
-                "
-              >
-                <span class="font-bold font-mono shrink-0">{{
-                  formatSlotTime(apt.timeSlot)
-                }}</span>
-                <span class="truncate font-semibold">{{
-                  getShortPatientName(apt.patientName)
-                }}</span>
+            @for (dayName of weekDayNames; track dayName) {
+              <div>
+                {{ dayName }}
               </div>
-
-              <!-- "+N more" Button: Opens modal containing ALL appointments without changing selected date -->
-              <button
-                *ngIf="cell.appointments.length > 2"
-                type="button"
-                (click)="onMoreAppointmentsClick(cell, $event)"
-                class="w-full text-left text-[9.5px] font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer py-0.5 block truncate"
+            }
+          </div>
+          <!-- Month Day Cells (Rounded individual boxes with gap) -->
+          <div class="grid grid-cols-7 gap-2">
+            @for (cell of monthCells(); track cell.dateString) {
+              <div
+                (click)="onDayCellClick(cell)"
+                [class]="
+                  'min-h-[100px] sm:min-h-[115px] p-2 sm:p-2.5 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between relative group select-none ' +
+                  (cell.isSelected
+                    ? 'bg-blue-50/90 dark:bg-blue-950/80 border-2 border-blue-600 dark:border-blue-400 text-blue-950 dark:text-blue-100 font-bold shadow-md z-10'
+                    : !cell.isCurrentMonth
+                      ? 'bg-slate-50/40 dark:bg-slate-900/40 border-slate-100 dark:border-slate-800 opacity-40 text-slate-400 dark:text-slate-600'
+                      : 'bg-slate-50/80 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 hover:border-blue-400 dark:hover:border-slate-500 text-slate-800 dark:text-white shadow-2xs')
+                "
               >
-                +{{ cell.appointments.length - 2 }} more
-              </button>
-            </div>
+                <!-- Top Row: Day Number (Always visible) -->
+                <div class="flex items-center justify-between">
+                  <span
+                    [class]="
+                      'text-xs font-bold ' +
+                      (cell.isSelected
+                        ? 'text-blue-900 dark:text-blue-300 font-extrabold'
+                        : cell.isToday
+                          ? 'text-blue-600 dark:text-blue-400 font-extrabold'
+                          : '')
+                    "
+                  >
+                    {{ cell.dayNumber }}
+                  </span>
+                  <!-- Dot if appointments exist -->
+                  @if (cell.appointments.length > 0 && !cell.isSelected) {
+                    <span
+                      class="w-1.5 h-1.5 rounded-full bg-blue-600 dark:bg-blue-400"
+                    ></span>
+                  }
+                </div>
+                <!-- Bottom Area: Max 2 appointment pills with time & short patient label + "+N more" button -->
+                <div class="space-y-1 mt-auto overflow-hidden">
+                  @for (apt of cell.appointments.slice(0, 2); track apt) {
+                    <div
+                      (click)="onAppointmentClick(apt, $event)"
+                      [class]="
+                        'px-2 py-0.5 rounded-md text-[10px] font-medium tracking-tight truncate border cursor-pointer hover:opacity-90 transition flex items-center gap-1 ' +
+                        getAppointmentPillClass(apt.status, cell.isSelected)
+                      "
+                      [title]="
+                        apt.patientName +
+                        ' with Dr. ' +
+                        apt.doctorName +
+                        ' (' +
+                        (apt.timeSlot || 'Scheduled') +
+                        ') - ' +
+                        (apt.reason || 'Consultation')
+                      "
+                    >
+                      <span class="font-bold font-mono shrink-0">{{
+                        formatSlotTime(apt.timeSlot)
+                      }}</span>
+                      <span class="truncate font-semibold">{{
+                        getShortPatientName(apt.patientName)
+                      }}</span>
+                    </div>
+                  }
+                  <!-- "+N more" Button: Opens modal containing ALL appointments without changing selected date -->
+                  @if (cell.appointments.length > 2) {
+                    <button
+                      type="button"
+                      (click)="onMoreAppointmentsClick(cell, $event)"
+                      class="w-full text-left text-[9.5px] font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer py-0.5 block truncate"
+                    >
+                      +{{ cell.appointments.length - 2 }} more
+                    </button>
+                  }
+                </div>
+              </div>
+            }
           </div>
         </div>
-      </div>
+      }
 
       <!-- 6. Week View -->
-      <div
-        *ngIf="granularity() === 'week'"
-        class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl overflow-hidden shadow-2xs"
-      >
+      @if (granularity() === "week") {
         <div
-          class="grid grid-cols-7 divide-x divide-slate-200 dark:divide-slate-700"
+          class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl overflow-hidden shadow-2xs"
         >
           <div
-            *ngFor="let day of weekDays()"
-            class="min-h-[400px] flex flex-col"
+            class="grid grid-cols-7 divide-x divide-slate-200 dark:divide-slate-700"
           >
-            <div
-              (click)="
-                onDayCellClick({
-                  date: day.date,
-                  dateString: day.dateString,
-                  dayNumber: day.date.getDate(),
-                  isCurrentMonth: true,
-                  isToday: day.isToday,
-                  isSelected: day.dateString === selectedDateString(),
-                  appointments: day.appointments,
-                })
-              "
-              [class]="
-                'p-3 text-center border-b border-slate-200 dark:border-slate-700 cursor-pointer transition ' +
-                (day.isToday
-                  ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400'
-                  : 'bg-slate-50 dark:bg-slate-800/90 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700')
-              "
-            >
-              <div
-                class="text-[11px] font-bold uppercase tracking-wider opacity-80"
-              >
-                {{ day.date | date: "EEE" }}
-              </div>
-              <div class="text-base font-bold mt-0.5">
-                {{ day.date | date: "d MMM" }}
-              </div>
-              <div class="text-[10px] text-slate-500 mt-0.5">
-                {{ day.appointments.length }} visits
-              </div>
-            </div>
-            <div class="p-2 space-y-2 flex-1 overflow-y-auto">
-              <div
-                *ngIf="day.appointments.length === 0"
-                class="text-center py-10 text-[11px] text-slate-400"
-              >
-                No visits
-              </div>
-              <div
-                *ngFor="let apt of day.appointments"
-                (click)="onAppointmentClick(apt, $event)"
-                class="p-2 rounded-xl bg-slate-50 dark:bg-slate-700/60 border border-slate-200 dark:border-slate-600 hover:border-blue-500 text-xs transition cursor-pointer space-y-1 shadow-2xs"
-              >
+            @for (day of weekDays(); track day.dateString) {
+              <div class="min-h-[400px] flex flex-col">
                 <div
-                  class="flex items-center justify-between font-mono text-[10px] text-blue-600 dark:text-blue-400 font-bold"
+                  (click)="
+                    onDayCellClick({
+                      date: day.date,
+                      dateString: day.dateString,
+                      dayNumber: day.date.getDate(),
+                      isCurrentMonth: true,
+                      isToday: day.isToday,
+                      isSelected: day.dateString === selectedDateString(),
+                      appointments: day.appointments,
+                    })
+                  "
+                  [class]="
+                    'p-3 text-center border-b border-slate-200 dark:border-slate-700 cursor-pointer transition ' +
+                    (day.isToday
+                      ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400'
+                      : 'bg-slate-50 dark:bg-slate-800/90 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700')
+                  "
                 >
-                  <span>{{ formatSlotTime(apt.timeSlot) }}</span>
-                  <span class="text-slate-500 text-[9px]">{{
-                    apt.status
-                  }}</span>
+                  <div
+                    class="text-[11px] font-bold uppercase tracking-wider opacity-80"
+                  >
+                    {{ formatWeekday(day.date) }}
+                  </div>
+                  <div class="text-base font-bold mt-0.5">
+                    {{ formatDayMonth(day.date) }}
+                  </div>
+                  <div class="text-[10px] text-slate-500 mt-0.5">
+                    {{ day.appointments.length }} visits
+                  </div>
                 </div>
-                <div class="font-bold text-slate-900 dark:text-white truncate">
-                  {{ apt.patientName }}
-                </div>
-                <div
-                  class="text-[10px] text-slate-500 dark:text-slate-400 truncate"
-                >
-                  Dr. {{ apt.doctorName }}
+                <div class="p-2 space-y-2 flex-1 overflow-y-auto">
+                  @if (day.appointments.length === 0) {
+                    <div class="text-center py-10 text-[11px] text-slate-400">
+                      No visits
+                    </div>
+                  }
+                  @for (apt of day.appointments; track apt) {
+                    <div
+                      (click)="onAppointmentClick(apt, $event)"
+                      class="p-2 rounded-xl bg-slate-50 dark:bg-slate-700/60 border border-slate-200 dark:border-slate-600 hover:border-blue-500 text-xs transition cursor-pointer space-y-1 shadow-2xs"
+                    >
+                      <div
+                        class="flex items-center justify-between font-mono text-[10px] text-blue-600 dark:text-blue-400 font-bold"
+                      >
+                        <span>{{ formatSlotTime(apt.timeSlot) }}</span>
+                        <span class="text-slate-500 text-[9px]">{{
+                          apt.status
+                        }}</span>
+                      </div>
+                      <div
+                        class="font-bold text-slate-900 dark:text-white truncate"
+                      >
+                        {{ apt.patientName }}
+                      </div>
+                      <div
+                        class="text-[10px] text-slate-500 dark:text-slate-400 truncate"
+                      >
+                        Dr. {{ apt.doctorName }}
+                      </div>
+                    </div>
+                  }
                 </div>
               </div>
-            </div>
+            }
           </div>
         </div>
-      </div>
+      }
 
       <!-- 7. Day View -->
-      <div
-        *ngIf="granularity() === 'day'"
-        class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-5 space-y-4 shadow-2xs"
-      >
+      @if (granularity() === "day") {
         <div
-          class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-700"
+          class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-5 space-y-4 shadow-2xs"
         >
-          <div>
-            <span
-              class="text-xs text-blue-600 dark:text-blue-400 font-semibold uppercase tracking-wider"
-              >Clinical Agenda</span
-            >
-            <h4 class="text-lg font-bold text-slate-900 dark:text-white">
-              {{ activeJsDate() | date: "fullDate" }}
-            </h4>
-          </div>
-          <span
-            class="px-3 py-1 rounded-full text-xs font-bold bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-300"
-          >
-            {{ dayAppointments().length }} Visits
-          </span>
-        </div>
-        <div
-          *ngIf="dayAppointments().length === 0"
-          class="py-12 text-center text-slate-400 text-xs"
-        >
-          No appointments scheduled for this day. Click "+ New Appointment" to
-          add a consultation.
-        </div>
-        <div *ngIf="dayAppointments().length > 0" class="space-y-2.5">
           <div
-            *ngFor="let apt of dayAppointments()"
-            (click)="onAppointmentClick(apt, $event)"
-            class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-700/60 border border-slate-200 dark:border-slate-600 hover:border-blue-500 transition cursor-pointer flex items-center justify-between gap-3 shadow-2xs"
+            class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-700"
           >
-            <div class="flex items-center gap-3">
+            <div>
               <span
-                class="px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/70 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 font-mono text-xs font-bold"
+                class="text-xs text-blue-600 dark:text-blue-400 font-semibold uppercase tracking-wider"
+                >Clinical Agenda</span
               >
-                {{ formatSlotTime(apt.timeSlot) }}
-              </span>
-              <div>
-                <h5 class="text-sm font-bold text-slate-900 dark:text-white">
-                  {{ apt.patientName }}
-                </h5>
-                <span class="text-xs text-slate-500 dark:text-slate-400"
-                  >Dr. {{ apt.doctorName }} • {{ apt.specialization }}</span
-                >
-              </div>
+              <h4 class="text-lg font-bold text-slate-900 dark:text-white">
+                {{ formatFullDate(activeJsDate()) }}
+              </h4>
             </div>
-            <app-status-badge
-              [status]="apt.status"
-              size="sm"
-            ></app-status-badge>
+            <span
+              class="px-3 py-1 rounded-full text-xs font-bold bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-300"
+            >
+              {{ dayAppointments().length }} Visits
+            </span>
           </div>
+          @if (dayAppointments().length === 0) {
+            <div class="py-12 text-center text-slate-400 text-xs">
+              No appointments scheduled for this day. Click "+ New Appointment"
+              to add a consultation.
+            </div>
+          }
+          @if (dayAppointments().length > 0) {
+            <div class="space-y-2.5">
+              @for (apt of dayAppointments(); track apt) {
+                <div
+                  (click)="onAppointmentClick(apt, $event)"
+                  class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-700/60 border border-slate-200 dark:border-slate-600 hover:border-blue-500 transition cursor-pointer flex items-center justify-between gap-3 shadow-2xs"
+                >
+                  <div class="flex items-center gap-3">
+                    <span
+                      class="px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/70 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 font-mono text-xs font-bold"
+                    >
+                      {{ formatSlotTime(apt.timeSlot) }}
+                    </span>
+                    <div>
+                      <h5
+                        class="text-sm font-bold text-slate-900 dark:text-white"
+                      >
+                        {{ apt.patientName }}
+                      </h5>
+                      <span class="text-xs text-slate-500 dark:text-slate-400"
+                        >Dr. {{ apt.doctorName }} •
+                        {{ apt.specialization }}</span
+                      >
+                    </div>
+                  </div>
+                  <app-status-badge
+                    [status]="apt.status"
+                    size="sm"
+                  ></app-status-badge>
+                </div>
+              }
+            </div>
+          }
         </div>
-      </div>
+      }
 
       <!-- 8. Agenda Section for Selected Day (Compact and Chronological) -->
       <div class="space-y-3 pt-2">
@@ -563,90 +576,92 @@ interface DayCell {
           </div>
 
           <!-- Empty State (Reduced height, compact layout) -->
-          <div
-            *ngIf="selectedDayAppointments().length === 0"
-            class="py-4 text-center space-y-2 border border-dashed border-slate-200 dark:border-slate-700/60 rounded-xl bg-white/60 dark:bg-slate-800/30"
-          >
+          @if (selectedDayAppointments().length === 0) {
             <div
-              class="flex items-center justify-center gap-2 text-slate-500 dark:text-slate-400"
+              class="py-4 text-center space-y-2 border border-dashed border-slate-200 dark:border-slate-700/60 rounded-xl bg-white/60 dark:bg-slate-800/30"
             >
-              <app-icon name="calendar" [size]="16"></app-icon>
-              <span
-                class="text-xs font-semibold text-slate-700 dark:text-slate-300"
-                >No appointments scheduled for this date</span
+              <div
+                class="flex items-center justify-center gap-2 text-slate-500 dark:text-slate-400"
               >
+                <app-icon name="calendar" [size]="16"></app-icon>
+                <span
+                  class="text-xs font-semibold text-slate-700 dark:text-slate-300"
+                  >No appointments scheduled for this date</span
+                >
+              </div>
+              <p class="text-[11px] text-slate-400">
+                Try changing the filters or schedule a new consultation.
+              </p>
+              <div>
+                <button
+                  type="button"
+                  (click)="onBookNewAppointment()"
+                  class="px-4 py-1.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs transition cursor-pointer shadow-xs inline-flex items-center gap-1.5"
+                >
+                  <app-icon name="plus" [size]="13"></app-icon>
+                  <span>Schedule Appointment</span>
+                </button>
+              </div>
             </div>
-            <p class="text-[11px] text-slate-400">
-              Try changing the filters or schedule a new consultation.
-            </p>
-            <div>
-              <button
-                type="button"
-                (click)="onBookNewAppointment()"
-                class="px-4 py-1.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs transition cursor-pointer shadow-xs inline-flex items-center gap-1.5"
-              >
-                <app-icon name="plus" [size]="13"></app-icon>
-                <span>Schedule Appointment</span>
-              </button>
-            </div>
-          </div>
+          }
 
           <!-- List of Visits (When visits exist on selected day) -->
-          <div
-            *ngIf="selectedDayAppointments().length > 0"
-            class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"
-          >
-            <div
-              *ngFor="let apt of selectedDayAppointments()"
-              (click)="onAppointmentClick(apt)"
-              class="p-3.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-blue-500 transition cursor-pointer space-y-2 group shadow-2xs"
-            >
-              <div class="flex items-center justify-between gap-2">
-                <span
-                  class="font-bold text-xs font-mono text-blue-600 dark:text-blue-400 flex items-center gap-1"
+          @if (selectedDayAppointments().length > 0) {
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              @for (apt of selectedDayAppointments(); track apt) {
+                <div
+                  (click)="onAppointmentClick(apt)"
+                  class="p-3.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-blue-500 transition cursor-pointer space-y-2 group shadow-2xs"
                 >
-                  <app-icon name="clock" [size]="13"></app-icon>
-                  <span>{{ formatSlotTime(apt.timeSlot) }}</span>
-                </span>
-                <app-status-badge
-                  [status]="apt.status"
-                  size="sm"
-                ></app-status-badge>
-              </div>
-              <div>
-                <h5
-                  class="text-sm font-bold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition"
-                >
-                  {{ apt.patientName }}
-                </h5>
-                <span
-                  class="text-[11px] font-mono text-slate-500 dark:text-slate-400 block"
-                >
-                  MRN: {{ apt.medicalRecordNumber || "N/A" }}
-                </span>
-              </div>
-              <div
-                class="text-xs text-slate-600 dark:text-slate-300 flex items-center gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-700"
-              >
-                <app-icon
-                  name="stethoscope"
-                  [size]="13"
-                  className="text-slate-400"
-                ></app-icon>
-                <span class="font-medium">Dr. {{ apt.doctorName }}</span>
-                <span>•</span>
-                <span class="text-slate-400 truncate">{{
-                  apt.specialization
-                }}</span>
-              </div>
-              <div
-                *ngIf="apt.reason"
-                class="text-[11px] text-slate-500 dark:text-slate-400 italic bg-slate-50 dark:bg-slate-900 p-2 rounded-lg border border-slate-100 dark:border-transparent"
-              >
-                "{{ apt.reason }}"
-              </div>
+                  <div class="flex items-center justify-between gap-2">
+                    <span
+                      class="font-bold text-xs font-mono text-blue-600 dark:text-blue-400 flex items-center gap-1"
+                    >
+                      <app-icon name="clock" [size]="13"></app-icon>
+                      <span>{{ formatSlotTime(apt.timeSlot) }}</span>
+                    </span>
+                    <app-status-badge
+                      [status]="apt.status"
+                      size="sm"
+                    ></app-status-badge>
+                  </div>
+                  <div>
+                    <h5
+                      class="text-sm font-bold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition"
+                    >
+                      {{ apt.patientName }}
+                    </h5>
+                    <span
+                      class="text-[11px] font-mono text-slate-500 dark:text-slate-400 block"
+                    >
+                      MRN: {{ apt.medicalRecordNumber || "N/A" }}
+                    </span>
+                  </div>
+                  <div
+                    class="text-xs text-slate-600 dark:text-slate-300 flex items-center gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-700"
+                  >
+                    <app-icon
+                      name="stethoscope"
+                      [size]="13"
+                      className="text-slate-400"
+                    ></app-icon>
+                    <span class="font-medium">Dr. {{ apt.doctorName }}</span>
+                    <span>•</span>
+                    <span class="text-slate-400 truncate">{{
+                      apt.specialization
+                    }}</span>
+                  </div>
+                  @if (apt.reason) {
+                    <div
+                      class="text-[11px] text-slate-500 dark:text-slate-400 italic bg-slate-50 dark:bg-slate-900 p-2 rounded-lg border border-slate-100 dark:border-transparent"
+                    >
+                      "{{ apt.reason }}"
+                    </div>
+                  }
+                </div>
+              }
             </div>
-          </div>
+          }
 
           <!-- Bottom Footer Note -->
           <div
@@ -661,200 +676,207 @@ interface DayCell {
       <!-- ======================================================== -->
       <!-- 9. Expanded "+N More" Day Appointments Modal / Popover    -->
       <!-- ======================================================== -->
-      <div
-        *ngIf="expandedDayModal()"
-        class="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in"
-      >
+      @if (expandedDayModal()) {
         <div
-          class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-lg p-6 space-y-4 shadow-2xl"
+          class="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in"
         >
-          <!-- Modal Header -->
           <div
-            class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800"
+            class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-lg p-6 space-y-4 shadow-2xl"
           >
-            <div>
-              <h4
-                class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2"
-              >
-                <app-icon
-                  name="calendar"
-                  [size]="18"
-                  className="text-blue-600 dark:text-blue-400"
-                ></app-icon>
-                <span>{{
-                  getModalDateHeader(expandedDayModal()?.dateString)
-                }}</span>
-              </h4>
-              <p class="text-xs text-slate-500 dark:text-slate-400">
-                {{ expandedDayModal()?.appointments?.length }} scheduled
-                appointments for this day
-              </p>
-            </div>
-            <button
-              type="button"
-              (click)="closeExpandedDayModal()"
-              class="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
-            >
-              <app-icon name="x" [size]="18"></app-icon>
-            </button>
-          </div>
-
-          <!-- Full Appointments List -->
-          <div class="max-h-[60vh] overflow-y-auto space-y-2.5 pr-1">
+            <!-- Modal Header -->
             <div
-              *ngFor="let apt of expandedDayModal()?.appointments"
-              (click)="onAppointmentFromModal(apt)"
-              class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 hover:border-blue-500 transition cursor-pointer space-y-1.5 shadow-2xs group"
+              class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800"
             >
-              <div class="flex items-center justify-between gap-2">
-                <span
-                  class="font-bold text-xs font-mono text-blue-600 dark:text-blue-400 flex items-center gap-1"
-                >
-                  <app-icon name="clock" [size]="13"></app-icon>
-                  <span>{{ formatSlotTime(apt.timeSlot) }}</span>
-                </span>
-                <app-status-badge
-                  [status]="apt.status"
-                  size="sm"
-                ></app-status-badge>
-              </div>
               <div>
-                <h5
-                  class="text-sm font-bold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition"
+                <h4
+                  class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2"
                 >
-                  {{ apt.patientName }}
-                </h5>
-                <span
-                  class="text-[11px] font-mono text-slate-500 dark:text-slate-400"
-                >
-                  MRN: {{ apt.medicalRecordNumber || "N/A" }}
-                </span>
+                  <app-icon
+                    name="calendar"
+                    [size]="18"
+                    className="text-blue-600 dark:text-blue-400"
+                  ></app-icon>
+                  <span>{{
+                    getModalDateHeader(expandedDayModal()?.dateString)
+                  }}</span>
+                </h4>
+                <p class="text-xs text-slate-500 dark:text-slate-400">
+                  {{ expandedDayModal()?.appointments?.length }} scheduled
+                  appointments for this day
+                </p>
               </div>
-              <div
-                class="text-xs text-slate-600 dark:text-slate-300 flex items-center gap-1.5 pt-1.5 border-t border-slate-200 dark:border-slate-700/60"
-              >
-                <app-icon
-                  name="stethoscope"
-                  [size]="13"
-                  className="text-slate-400"
-                ></app-icon>
-                <span class="font-medium">Dr. {{ apt.doctorName }}</span>
-                <span>•</span>
-                <span class="text-slate-400 truncate">{{
-                  apt.specialization
-                }}</span>
-              </div>
-              <div
-                *ngIf="apt.reason"
-                class="text-[11px] text-slate-500 dark:text-slate-400 italic"
-              >
-                "{{ apt.reason }}"
-              </div>
-            </div>
-          </div>
-
-          <!-- Modal Footer Actions -->
-          <div
-            class="flex items-center justify-between pt-3 border-t border-slate-200 dark:border-slate-800"
-          >
-            <button
-              type="button"
-              (click)="onBookFromModal(expandedDayModal()?.dateString)"
-              class="px-4 py-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs transition cursor-pointer flex items-center gap-1.5"
-            >
-              <app-icon name="plus" [size]="14"></app-icon>
-              <span>Schedule on this Day</span>
-            </button>
-            <button
-              type="button"
-              (click)="closeExpandedDayModal()"
-              class="px-4 py-2 rounded-full border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold cursor-pointer"
-            >
-              Close
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- 10. Doctor Shifts Drawer / Overlay Modal -->
-      <div
-        *ngIf="isDoctorShiftsOpen()"
-        class="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in"
-      >
-        <div
-          class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-2xl p-6 space-y-4 shadow-2xl"
-        >
-          <div
-            class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800"
-          >
-            <div>
-              <h4
-                class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2"
-              >
-                <app-icon
-                  name="clock"
-                  [size]="18"
-                  className="text-blue-600 dark:text-blue-400"
-                ></app-icon>
-                <span>Doctor Shifts & Working Schedules</span>
-              </h4>
-              <p class="text-xs text-slate-500 dark:text-slate-400">
-                Regular hours, break times, and on-duty clinicians
-              </p>
-            </div>
-            <button
-              type="button"
-              (click)="isDoctorShiftsOpen.set(false)"
-              class="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
-            >
-              <app-icon name="x" [size]="18"></app-icon>
-            </button>
-          </div>
-
-          <div class="max-h-[60vh] overflow-y-auto space-y-3 pr-1">
-            <div
-              *ngFor="let doc of doctors()"
-              class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3 shadow-2xs"
-            >
-              <div class="flex items-center gap-3">
-                <div
-                  class="w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-900/60 border border-blue-200 dark:border-blue-700/60 text-blue-700 dark:text-blue-300 font-bold flex items-center justify-center text-xs"
-                >
-                  Dr
-                </div>
-                <div>
-                  <h5 class="text-sm font-bold text-slate-900 dark:text-white">
-                    Dr. {{ doc.fullName }}
-                  </h5>
-                  <span class="text-xs text-slate-500 dark:text-slate-400"
-                    >{{ doc.specialization }} ·
-                    {{ doc.departmentName || "Outpatient Clinic" }}</span
-                  >
-                  <div
-                    class="text-[11px] text-blue-600 dark:text-blue-400 font-mono mt-0.5"
-                  >
-                    Shift:
-                    {{
-                      doc.startTime ? doc.startTime.substring(0, 5) : "09:00"
-                    }}
-                    -
-                    {{ doc.endTime ? doc.endTime.substring(0, 5) : "17:00" }} ·
-                    Lunch: 13:00 - 14:00
-                  </div>
-                </div>
-              </div>
-
               <button
                 type="button"
-                (click)="onBookForDoctor(doc.doctorId)"
-                class="px-3 py-1.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs transition cursor-pointer shrink-0 shadow-2xs"
+                (click)="closeExpandedDayModal()"
+                class="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
               >
-                Book
+                <app-icon name="x" [size]="18"></app-icon>
+              </button>
+            </div>
+            <!-- Full Appointments List -->
+            <div class="max-h-[60vh] overflow-y-auto space-y-2.5 pr-1">
+              @for (apt of expandedDayModal()?.appointments; track apt) {
+                <div
+                  (click)="onAppointmentFromModal(apt)"
+                  class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 hover:border-blue-500 transition cursor-pointer space-y-1.5 shadow-2xs group"
+                >
+                  <div class="flex items-center justify-between gap-2">
+                    <span
+                      class="font-bold text-xs font-mono text-blue-600 dark:text-blue-400 flex items-center gap-1"
+                    >
+                      <app-icon name="clock" [size]="13"></app-icon>
+                      <span>{{ formatSlotTime(apt.timeSlot) }}</span>
+                    </span>
+                    <app-status-badge
+                      [status]="apt.status"
+                      size="sm"
+                    ></app-status-badge>
+                  </div>
+                  <div>
+                    <h5
+                      class="text-sm font-bold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition"
+                    >
+                      {{ apt.patientName }}
+                    </h5>
+                    <span
+                      class="text-[11px] font-mono text-slate-500 dark:text-slate-400"
+                    >
+                      MRN: {{ apt.medicalRecordNumber || "N/A" }}
+                    </span>
+                  </div>
+                  <div
+                    class="text-xs text-slate-600 dark:text-slate-300 flex items-center gap-1.5 pt-1.5 border-t border-slate-200 dark:border-slate-700/60"
+                  >
+                    <app-icon
+                      name="stethoscope"
+                      [size]="13"
+                      className="text-slate-400"
+                    ></app-icon>
+                    <span class="font-medium">Dr. {{ apt.doctorName }}</span>
+                    <span>•</span>
+                    <span class="text-slate-400 truncate">{{
+                      apt.specialization
+                    }}</span>
+                  </div>
+                  @if (apt.reason) {
+                    <div
+                      class="text-[11px] text-slate-500 dark:text-slate-400 italic"
+                    >
+                      "{{ apt.reason }}"
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+            <!-- Modal Footer Actions -->
+            <div
+              class="flex items-center justify-between pt-3 border-t border-slate-200 dark:border-slate-800"
+            >
+              <button
+                type="button"
+                (click)="onBookFromModal(expandedDayModal()?.dateString)"
+                class="px-4 py-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs transition cursor-pointer flex items-center gap-1.5"
+              >
+                <app-icon name="plus" [size]="14"></app-icon>
+                <span>Schedule on this Day</span>
+              </button>
+              <button
+                type="button"
+                (click)="closeExpandedDayModal()"
+                class="px-4 py-2 rounded-full border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold cursor-pointer"
+              >
+                Close
               </button>
             </div>
           </div>
         </div>
-      </div>
+      }
+
+      <!-- 10. Doctor Shifts Drawer / Overlay Modal -->
+      @if (isDoctorShiftsOpen()) {
+        <div
+          class="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in"
+        >
+          <div
+            class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-2xl p-6 space-y-4 shadow-2xl"
+          >
+            <div
+              class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800"
+            >
+              <div>
+                <h4
+                  class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2"
+                >
+                  <app-icon
+                    name="clock"
+                    [size]="18"
+                    className="text-blue-600 dark:text-blue-400"
+                  ></app-icon>
+                  <span>Doctor Shifts & Working Schedules</span>
+                </h4>
+                <p class="text-xs text-slate-500 dark:text-slate-400">
+                  Regular hours, break times, and on-duty clinicians
+                </p>
+              </div>
+              <button
+                type="button"
+                (click)="isDoctorShiftsOpen.set(false)"
+                class="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+              >
+                <app-icon name="x" [size]="18"></app-icon>
+              </button>
+            </div>
+            <div class="max-h-[60vh] overflow-y-auto space-y-3 pr-1">
+              @for (doc of doctors(); track doc) {
+                <div
+                  class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3 shadow-2xs"
+                >
+                  <div class="flex items-center gap-3">
+                    <div
+                      class="w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-900/60 border border-blue-200 dark:border-blue-700/60 text-blue-700 dark:text-blue-300 font-bold flex items-center justify-center text-xs"
+                    >
+                      Dr
+                    </div>
+                    <div>
+                      <h5
+                        class="text-sm font-bold text-slate-900 dark:text-white"
+                      >
+                        Dr. {{ doc.fullName }}
+                      </h5>
+                      <span class="text-xs text-slate-500 dark:text-slate-400"
+                        >{{ doc.specialization }} ·
+                        {{ doc.departmentName || "Outpatient Clinic" }}</span
+                      >
+                      <div
+                        class="text-[11px] text-blue-600 dark:text-blue-400 font-mono mt-0.5"
+                      >
+                        Shift:
+                        {{
+                          doc.startTime
+                            ? doc.startTime.substring(0, 5)
+                            : "09:00"
+                        }}
+                        -
+                        {{
+                          doc.endTime ? doc.endTime.substring(0, 5) : "17:00"
+                        }}
+                        · Lunch: 13:00 - 14:00
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    (click)="onBookForDoctor(doc.doctorId)"
+                    class="px-3 py-1.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs transition cursor-pointer shrink-0 shadow-2xs"
+                  >
+                    Book
+                  </button>
+                </div>
+              }
+            </div>
+          </div>
+        </div>
+      }
     </div>
   `,
 })
@@ -1271,5 +1293,17 @@ export class AppointmentCalendarViewComponent {
     return this.filteredAppointments().filter((apt) => {
       return this.getAppointmentDateIso(apt.appointmentDate) === dateStr;
     });
+  }
+
+  formatWeekday(date: Date): string {
+    return DateTime.fromJSDate(date).toFormat("ccc");
+  }
+
+  formatDayMonth(date: Date): string {
+    return DateTime.fromJSDate(date).toFormat("d LLL");
+  }
+
+  formatFullDate(date: Date): string {
+    return DateTime.fromJSDate(date).toLocaleString(DateTime.DATE_FULL);
   }
 }

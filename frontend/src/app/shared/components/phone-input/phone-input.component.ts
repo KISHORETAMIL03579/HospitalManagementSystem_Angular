@@ -5,7 +5,7 @@ import {
   EventEmitter,
   forwardRef,
 } from "@angular/core";
-import { CommonModule } from "@angular/common";
+
 import {
   FormsModule,
   ControlValueAccessor,
@@ -22,7 +22,7 @@ interface CountryOption {
 @Component({
   selector: "app-phone-number-input",
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [FormsModule],
   providers: [
     {
       provide: NG_VALUE_ACCESSOR,
@@ -32,19 +32,19 @@ interface CountryOption {
   ],
   template: `
     <div class="w-full">
-      <label
-        *ngIf="label"
-        [attr.for]="id"
-        class="block text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5"
-      >
-        {{ label }}
-        <span
-          *ngIf="required"
-          class="text-rose-500 font-bold ml-0.5"
-          aria-hidden="true"
-          >*</span
+      @if (label) {
+        <label
+          [attr.for]="id"
+          class="block text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5"
         >
-      </label>
+          {{ label }}
+          @if (required) {
+            <span class="text-rose-500 font-bold ml-0.5" aria-hidden="true"
+              >*</span
+            >
+          }
+        </label>
+      }
 
       <!-- Unified Composite Input Container -->
       <div
@@ -66,13 +66,14 @@ interface CountryOption {
             [disabled]="disabled"
             class="h-full pl-3 pr-2 text-xs sm:text-sm font-semibold bg-transparent border-0 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-0 cursor-pointer"
           >
-            <option
-              *ngFor="let country of countries"
-              [value]="country.dialCode"
-              class="bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
-            >
-              {{ country.flag }} {{ country.dialCode }} ({{ country.code }})
-            </option>
+            @for (country of countries; track country) {
+              <option
+                [value]="country.dialCode"
+                class="bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+              >
+                {{ country.flag }} {{ country.dialCode }} ({{ country.code }})
+              </option>
+            }
           </select>
         </div>
 
@@ -94,29 +95,28 @@ interface CountryOption {
         />
 
         <!-- Clear Number Button -->
-        <button
-          *ngIf="phoneNumber && !disabled"
-          type="button"
-          (click)="clearPhone()"
-          title="Clear phone number"
-          class="mr-2 p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg cursor-pointer transition"
-        >
-          <span class="text-xs font-bold leading-none">&times;</span>
-        </button>
+        @if (phoneNumber && !disabled) {
+          <button
+            type="button"
+            (click)="clearPhone()"
+            title="Clear phone number"
+            class="mr-2 p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg cursor-pointer transition"
+          >
+            <span class="text-xs font-bold leading-none">&times;</span>
+          </button>
+        }
       </div>
 
-      <p
-        *ngIf="error"
-        class="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400"
-      >
-        {{ error }}
-      </p>
-      <p
-        *ngIf="!error && helperText"
-        class="mt-1 text-xs text-slate-500 dark:text-slate-400"
-      >
-        {{ helperText }}
-      </p>
+      @if (error) {
+        <p class="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400">
+          {{ error }}
+        </p>
+      }
+      @if (!error && helperText) {
+        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          {{ helperText }}
+        </p>
+      }
     </div>
   `,
 })

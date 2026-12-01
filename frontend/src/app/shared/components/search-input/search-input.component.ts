@@ -5,7 +5,7 @@ import {
   EventEmitter,
   forwardRef,
 } from "@angular/core";
-import { CommonModule } from "@angular/common";
+
 import {
   FormsModule,
   ControlValueAccessor,
@@ -16,7 +16,7 @@ import { IconComponent } from "@shared/components/icon/icon.component";
 @Component({
   selector: "app-search-input",
   standalone: true,
-  imports: [CommonModule, FormsModule, IconComponent],
+  imports: [FormsModule, IconComponent],
   providers: [
     {
       provide: NG_VALUE_ACCESSOR,
@@ -42,16 +42,17 @@ import { IconComponent } from "@shared/components/icon/icon.component";
         class="w-full pl-10 pr-9 py-2 text-xs sm:text-sm border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition-colors"
       />
 
-      <button
-        *ngIf="value"
-        type="button"
-        (click)="clear()"
-        aria-label="Clear search"
-        title="Clear search"
-        class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer p-0.5 rounded transition-colors"
-      >
-        <app-icon name="x" [size]="14"></app-icon>
-      </button>
+      @if (value) {
+        <button
+          type="button"
+          (click)="clear()"
+          aria-label="Clear search"
+          title="Clear search"
+          class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer p-0.5 rounded transition-colors"
+        >
+          <app-icon name="x" [size]="14"></app-icon>
+        </button>
+      }
     </div>
   `,
   styles: [

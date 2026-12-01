@@ -1,5 +1,5 @@
 import { Component, inject } from "@angular/core";
-import { CommonModule } from "@angular/common";
+
 import { Router, RouterModule } from "@angular/router";
 import { PatientFormComponent } from "@features/patients/components/patient-form/patient-form.component";
 import { IconComponent } from "@shared/components/icon/icon.component";
@@ -7,7 +7,7 @@ import { IconComponent } from "@shared/components/icon/icon.component";
 @Component({
   selector: "app-patient-create-page",
   standalone: true,
-  imports: [CommonModule, RouterModule, PatientFormComponent, IconComponent],
+  imports: [RouterModule, PatientFormComponent, IconComponent],
   template: `
     <div class="space-y-6">
       <div>

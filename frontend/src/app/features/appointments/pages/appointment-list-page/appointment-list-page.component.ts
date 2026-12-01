@@ -7,7 +7,7 @@ import {
   DestroyRef,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { CommonModule } from "@angular/common";
+
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute } from "@angular/router";
 import { AppointmentService } from "@core/services/appointment.service";
@@ -36,7 +36,6 @@ type SortOrder = "asc" | "desc";
   selector: "app-appointment-list-page",
   standalone: true,
   imports: [
-    CommonModule,
     FormsModule,
     PageHeaderComponent,
     StatusBadgeComponent,
@@ -123,18 +122,22 @@ type SortOrder = "asc" | "desc";
 
         <div class="flex flex-wrap items-center gap-2.5 text-xs">
           <!-- Doctor filter (Staff) -->
-          <div *ngIf="!isPatient()">
-            <select
-              [(ngModel)]="selectedDoctorId"
-              (ngModelChange)="onFilterChange()"
-              class="px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
-            >
-              <option [ngValue]="undefined">All Doctors</option>
-              <option *ngFor="let doc of doctors()" [ngValue]="doc.doctorId">
-                Dr. {{ doc.fullName }}
-              </option>
-            </select>
-          </div>
+          @if (!isPatient()) {
+            <div>
+              <select
+                [(ngModel)]="selectedDoctorId"
+                (ngModelChange)="onFilterChange()"
+                class="px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+              >
+                <option [ngValue]="undefined">All Doctors</option>
+                @for (doc of doctors(); track doc) {
+                  <option [ngValue]="doc.doctorId">
+                    Dr. {{ doc.fullName }}
+                  </option>
+                }
+              </select>
+            </div>
+          }
 
           <!-- Date filter -->
           <div>
@@ -163,338 +166,369 @@ type SortOrder = "asc" | "desc";
       </div>
 
       <!-- Calendar View Section -->
-      <app-appointment-calendar-view
-        *ngIf="viewMode() === 'calendar'"
-        [appointments]="filteredAppointments()"
-        [doctors]="doctors()"
-        (selectAppointment)="selectedAppointment.set($event)"
-        (bookAppointment)="openBookingModal()"
-      ></app-appointment-calendar-view>
+      @if (viewMode() === "calendar") {
+        <app-appointment-calendar-view
+          [appointments]="filteredAppointments()"
+          [doctors]="doctors()"
+          (selectAppointment)="selectedAppointment.set($event)"
+          (bookAppointment)="openBookingModal()"
+        ></app-appointment-calendar-view>
+      }
 
       <!-- Table Section -->
-      <div
-        *ngIf="viewMode() === 'table'"
-        class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden"
-      >
-        <div class="overflow-x-auto">
-          <table class="w-full text-left text-sm table-fixed">
-            <thead
-              class="bg-slate-100/80 dark:bg-slate-800/80 text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider border-b border-slate-200 dark:border-slate-700"
-            >
-              <tr>
-                <th
-                  (click)="handleSort('appointmentDate')"
-                  class="w-[22%] py-3 pl-4 pr-3 cursor-pointer hover:bg-slate-200/60 dark:hover:bg-slate-700/60 select-none"
-                >
-                  <div class="flex items-center gap-1.5">
-                    <span>Date & Time</span>
-                    <app-icon
-                      *ngIf="sortField() === 'appointmentDate'"
-                      [name]="
-                        sortOrder() === 'asc' ? 'chevron-up' : 'chevron-down'
-                      "
-                      [size]="12"
-                    ></app-icon>
-                  </div>
-                </th>
-                <th
-                  (click)="handleSort('patientName')"
-                  class="w-[24%] py-3 px-3 cursor-pointer hover:bg-slate-200/60 dark:hover:bg-slate-700/60 select-none"
-                >
-                  <div class="flex items-center gap-1.5">
-                    <span>Patient</span>
-                    <app-icon
-                      *ngIf="sortField() === 'patientName'"
-                      [name]="
-                        sortOrder() === 'asc' ? 'chevron-up' : 'chevron-down'
-                      "
-                      [size]="12"
-                    ></app-icon>
-                  </div>
-                </th>
-                <th
-                  (click)="handleSort('doctorName')"
-                  class="w-[24%] py-3 px-3 cursor-pointer hover:bg-slate-200/60 dark:hover:bg-slate-700/60 select-none"
-                >
-                  <div class="flex items-center gap-1.5">
-                    <span>Doctor</span>
-                    <app-icon
-                      *ngIf="sortField() === 'doctorName'"
-                      [name]="
-                        sortOrder() === 'asc' ? 'chevron-up' : 'chevron-down'
-                      "
-                      [size]="12"
-                    ></app-icon>
-                  </div>
-                </th>
-                <th class="w-[16%] py-3 px-3">Status</th>
-                <th class="w-[14%] py-3 pr-4 pl-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-              <tr *ngIf="isLoading()">
-                <td
-                  colspan="5"
-                  class="py-12 text-center text-sm text-slate-400"
-                >
-                  Loading appointments...
-                </td>
-              </tr>
-              <tr *ngIf="!isLoading() && paginatedAppointments().length === 0">
-                <td colspan="5" class="py-12 text-center">
-                  <app-empty-state
-                    iconName="calendar"
-                    title="No Appointments Found"
-                    description="No appointment records match your filters."
-                  ></app-empty-state>
-                </td>
-              </tr>
-              <tr
-                *ngFor="
-                  let apt of paginatedAppointments();
-                  trackBy: trackByAppointmentId
-                "
-                (click)="selectedAppointment.set(apt)"
-                class="hover:bg-indigo-50/50 dark:hover:bg-slate-800/80 transition-colors cursor-pointer group"
+      @if (viewMode() === "table") {
+        <div
+          class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden"
+        >
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm table-fixed">
+              <thead
+                class="bg-slate-100/80 dark:bg-slate-800/80 text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider border-b border-slate-200 dark:border-slate-700"
               >
-                <td class="py-3.5 pl-4 pr-3 text-xs">
-                  <div class="font-bold text-slate-900 dark:text-white">
-                    {{ formatDate(apt.appointmentDate) }}
-                  </div>
-                  <div class="text-slate-400 font-mono">
-                    {{ formatSlot(apt.timeSlot) }}
-                  </div>
-                </td>
-                <td class="py-3.5 px-3 truncate">
-                  <div
-                    class="font-semibold text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400"
+                <tr>
+                  <th
+                    (click)="handleSort('appointmentDate')"
+                    class="w-[22%] py-3 pl-4 pr-3 cursor-pointer hover:bg-slate-200/60 dark:hover:bg-slate-700/60 select-none"
                   >
-                    {{ apt.patientName }}
-                  </div>
-                  <div
-                    class="text-xs text-slate-500 dark:text-slate-400 truncate"
+                    <div class="flex items-center gap-1.5">
+                      <span>Date & Time</span>
+                      @if (sortField() === "appointmentDate") {
+                        <app-icon
+                          [name]="
+                            sortOrder() === 'asc'
+                              ? 'chevron-up'
+                              : 'chevron-down'
+                          "
+                          [size]="12"
+                        ></app-icon>
+                      }
+                    </div>
+                  </th>
+                  <th
+                    (click)="handleSort('patientName')"
+                    class="w-[24%] py-3 px-3 cursor-pointer hover:bg-slate-200/60 dark:hover:bg-slate-700/60 select-none"
                   >
-                    {{ apt.reason || "Routine Checkup" }}
-                  </div>
-                </td>
-                <td class="py-3.5 px-3 truncate">
-                  <div class="font-semibold text-slate-800 dark:text-slate-200">
-                    {{ apt.doctorName }}
-                  </div>
-                  <div class="text-xs text-indigo-600 dark:text-indigo-400">
-                    {{ apt.specialization || "Clinical Specialist" }}
-                  </div>
-                </td>
-                <td class="py-3.5 px-3 whitespace-nowrap">
-                  <app-status-badge
-                    type="appointment"
-                    [status]="apt.status"
-                    size="sm"
-                  ></app-status-badge>
-                </td>
-                <td
-                  class="py-3.5 pr-4 pl-3 text-right whitespace-nowrap"
-                  (click)="$event.stopPropagation()"
-                >
-                  <!-- Quick status progression buttons for staff -->
-                  <div
-                    *ngIf="!isPatient()"
-                    class="flex items-center justify-end gap-1"
+                    <div class="flex items-center gap-1.5">
+                      <span>Patient</span>
+                      @if (sortField() === "patientName") {
+                        <app-icon
+                          [name]="
+                            sortOrder() === 'asc'
+                              ? 'chevron-up'
+                              : 'chevron-down'
+                          "
+                          [size]="12"
+                        ></app-icon>
+                      }
+                    </div>
+                  </th>
+                  <th
+                    (click)="handleSort('doctorName')"
+                    class="w-[24%] py-3 px-3 cursor-pointer hover:bg-slate-200/60 dark:hover:bg-slate-700/60 select-none"
                   >
-                    <button
-                      *ngIf="isConfirmed(apt.status)"
-                      type="button"
-                      (click)="
-                        updateStatus(
-                          apt.appointmentId,
-                          AppointmentStatus.CheckedIn
-                        )
-                      "
-                      title="Mark Checked In"
-                      class="px-2 py-1 rounded bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 text-xs font-semibold hover:bg-sky-100 cursor-pointer"
+                    <div class="flex items-center gap-1.5">
+                      <span>Doctor</span>
+                      @if (sortField() === "doctorName") {
+                        <app-icon
+                          [name]="
+                            sortOrder() === 'asc'
+                              ? 'chevron-up'
+                              : 'chevron-down'
+                          "
+                          [size]="12"
+                        ></app-icon>
+                      }
+                    </div>
+                  </th>
+                  <th class="w-[16%] py-3 px-3">Status</th>
+                  <th class="w-[14%] py-3 pr-4 pl-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                @if (isLoading()) {
+                  <tr>
+                    <td
+                      colspan="5"
+                      class="py-12 text-center text-sm text-slate-400"
                     >
-                      Check In
-                    </button>
-                    <button
-                      *ngIf="isCheckedIn(apt.status)"
-                      type="button"
-                      (click)="
-                        updateStatus(
-                          apt.appointmentId,
-                          AppointmentStatus.InConsultation
-                        )
-                      "
-                      title="Begin Consultation"
-                      class="px-2 py-1 rounded bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 text-xs font-semibold hover:bg-purple-100 cursor-pointer"
+                      Loading appointments...
+                    </td>
+                  </tr>
+                }
+                @if (!isLoading() && paginatedAppointments().length === 0) {
+                  <tr>
+                    <td colspan="5" class="py-12 text-center">
+                      <app-empty-state
+                        iconName="calendar"
+                        title="No Appointments Found"
+                        description="No appointment records match your filters."
+                      ></app-empty-state>
+                    </td>
+                  </tr>
+                }
+                @for (
+                  apt of paginatedAppointments();
+                  track trackByAppointmentId($index, apt)
+                ) {
+                  <tr
+                    (click)="selectedAppointment.set(apt)"
+                    class="hover:bg-indigo-50/50 dark:hover:bg-slate-800/80 transition-colors cursor-pointer group"
+                  >
+                    <td class="py-3.5 pl-4 pr-3 text-xs">
+                      <div class="font-bold text-slate-900 dark:text-white">
+                        {{ formatDate(apt.appointmentDate) }}
+                      </div>
+                      <div class="text-slate-400 font-mono">
+                        {{ formatSlot(apt.timeSlot) }}
+                      </div>
+                    </td>
+                    <td class="py-3.5 px-3 truncate">
+                      <div
+                        class="font-semibold text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400"
+                      >
+                        {{ apt.patientName }}
+                      </div>
+                      <div
+                        class="text-xs text-slate-500 dark:text-slate-400 truncate"
+                      >
+                        {{ apt.reason || "Routine Checkup" }}
+                      </div>
+                    </td>
+                    <td class="py-3.5 px-3 truncate">
+                      <div
+                        class="font-semibold text-slate-800 dark:text-slate-200"
+                      >
+                        {{ apt.doctorName }}
+                      </div>
+                      <div class="text-xs text-indigo-600 dark:text-indigo-400">
+                        {{ apt.specialization || "Clinical Specialist" }}
+                      </div>
+                    </td>
+                    <td class="py-3.5 px-3 whitespace-nowrap">
+                      <app-status-badge
+                        type="appointment"
+                        [status]="apt.status"
+                        size="sm"
+                      ></app-status-badge>
+                    </td>
+                    <td
+                      class="py-3.5 pr-4 pl-3 text-right whitespace-nowrap"
+                      (click)="$event.stopPropagation()"
                     >
-                      Consult
-                    </button>
-                    <button
-                      *ngIf="isInConsultation(apt.status)"
-                      type="button"
-                      (click)="
-                        updateStatus(
-                          apt.appointmentId,
-                          AppointmentStatus.Completed
-                        )
-                      "
-                      title="Complete Consultation"
-                      class="px-2 py-1 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-xs font-semibold hover:bg-emerald-100 cursor-pointer"
-                    >
-                      Done
-                    </button>
-                    <button
-                      *ngIf="
-                        !isCompleted(apt.status) && !isCancelled(apt.status)
-                      "
-                      type="button"
-                      (click)="
-                        updateStatus(
-                          apt.appointmentId,
-                          AppointmentStatus.Cancelled
-                        )
-                      "
-                      title="Cancel Appointment"
-                      class="p-1 text-slate-400 hover:text-rose-600 rounded cursor-pointer"
-                    >
-                      <app-icon name="x" [size]="14"></app-icon>
-                    </button>
-                  </div>
-
-                  <div *ngIf="isPatient()">
-                    <button
-                      *ngIf="
-                        !isCompleted(apt.status) && !isCancelled(apt.status)
-                      "
-                      type="button"
-                      (click)="
-                        updateStatus(
-                          apt.appointmentId,
-                          AppointmentStatus.Cancelled
-                        )
-                      "
-                      class="px-2.5 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+                      <!-- Quick status progression buttons for staff -->
+                      @if (!isPatient()) {
+                        <div class="flex items-center justify-end gap-1">
+                          @if (isConfirmed(apt.status)) {
+                            <button
+                              type="button"
+                              (click)="
+                                updateStatus(
+                                  apt.appointmentId,
+                                  AppointmentStatus.CheckedIn
+                                )
+                              "
+                              title="Mark Checked In"
+                              class="px-2 py-1 rounded bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 text-xs font-semibold hover:bg-sky-100 cursor-pointer"
+                            >
+                              Check In
+                            </button>
+                          }
+                          @if (isCheckedIn(apt.status)) {
+                            <button
+                              type="button"
+                              (click)="
+                                updateStatus(
+                                  apt.appointmentId,
+                                  AppointmentStatus.InConsultation
+                                )
+                              "
+                              title="Begin Consultation"
+                              class="px-2 py-1 rounded bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 text-xs font-semibold hover:bg-purple-100 cursor-pointer"
+                            >
+                              Consult
+                            </button>
+                          }
+                          @if (isInConsultation(apt.status)) {
+                            <button
+                              type="button"
+                              (click)="
+                                updateStatus(
+                                  apt.appointmentId,
+                                  AppointmentStatus.Completed
+                                )
+                              "
+                              title="Complete Consultation"
+                              class="px-2 py-1 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-xs font-semibold hover:bg-emerald-100 cursor-pointer"
+                            >
+                              Done
+                            </button>
+                          }
+                          @if (
+                            !isCompleted(apt.status) && !isCancelled(apt.status)
+                          ) {
+                            <button
+                              type="button"
+                              (click)="
+                                updateStatus(
+                                  apt.appointmentId,
+                                  AppointmentStatus.Cancelled
+                                )
+                              "
+                              title="Cancel Appointment"
+                              class="p-1 text-slate-400 hover:text-rose-600 rounded cursor-pointer"
+                            >
+                              <app-icon name="x" [size]="14"></app-icon>
+                            </button>
+                          }
+                        </div>
+                      }
+                      @if (isPatient()) {
+                        <div>
+                          @if (
+                            !isCompleted(apt.status) && !isCancelled(apt.status)
+                          ) {
+                            <button
+                              type="button"
+                              (click)="
+                                updateStatus(
+                                  apt.appointmentId,
+                                  AppointmentStatus.Cancelled
+                                )
+                              "
+                              class="px-2.5 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                          }
+                        </div>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <!-- Pagination Footer -->
+          <app-pagination
+            [currentPage]="currentPage()"
+            [totalPages]="totalPages()"
+            [totalItems]="filteredAppointments().length"
+            itemName="appointments"
+            (pageChange)="currentPage.set($event)"
+          ></app-pagination>
         </div>
-
-        <!-- Pagination Footer -->
-        <app-pagination
-          [currentPage]="currentPage()"
-          [totalPages]="totalPages()"
-          [totalItems]="filteredAppointments().length"
-          itemName="appointments"
-          (pageChange)="currentPage.set($event)"
-        ></app-pagination>
-      </div>
+      }
 
       <!-- Appointment Details Modal -->
-      <div
-        *ngIf="selectedAppointment()"
-        class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in"
-      >
+      @if (selectedAppointment()) {
         <div
-          class="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-5"
+          class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in"
         >
           <div
-            class="flex items-start justify-between border-b border-slate-100 dark:border-slate-800 pb-3"
+            class="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-5"
           >
-            <div>
-              <span
-                class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider"
-              >
-                Appointment Overview
-              </span>
-              <h3
-                class="text-lg font-bold text-slate-900 dark:text-white mt-0.5"
-              >
-                Visit #{{ selectedAppointment()?.appointmentId }}
-              </h3>
-            </div>
-            <button
-              type="button"
-              (click)="selectedAppointment.set(null)"
-              aria-label="Close modal"
-              title="Close modal"
-              class="cf-modal-close-btn"
+            <div
+              class="flex items-start justify-between border-b border-slate-100 dark:border-slate-800 pb-3"
             >
-              <app-icon name="x" [size]="20"></app-icon>
-            </button>
-          </div>
-
-          <div class="grid grid-cols-2 gap-3 text-xs">
-            <div>
-              <span class="text-slate-400 block mb-0.5">Patient Name</span>
-              <span class="font-bold text-slate-900 dark:text-white text-sm">
-                {{ selectedAppointment()?.patientName }}
-              </span>
-            </div>
-            <div>
-              <span class="text-slate-400 block mb-0.5">Consulting Doctor</span>
-              <span class="font-bold text-slate-900 dark:text-white text-sm">
-                {{ selectedAppointment()?.doctorName }}
-              </span>
-              <span class="text-[11px] text-indigo-600 block">
-                {{ selectedAppointment()?.specialization }}
-              </span>
-            </div>
-            <div>
-              <span class="text-slate-400 block mb-0.5">Scheduled Date</span>
-              <span class="font-semibold text-slate-800 dark:text-slate-200">
-                {{ formatDate(selectedAppointment()?.appointmentDate) }}
-              </span>
-            </div>
-            <div>
-              <span class="text-slate-400 block mb-0.5">Scheduled Slot</span>
-              <span
-                class="font-semibold text-slate-800 dark:text-slate-200 font-mono"
+              <div>
+                <span
+                  class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider"
+                >
+                  Appointment Overview
+                </span>
+                <h3
+                  class="text-lg font-bold text-slate-900 dark:text-white mt-0.5"
+                >
+                  Visit #{{ selectedAppointment()?.appointmentId }}
+                </h3>
+              </div>
+              <button
+                type="button"
+                (click)="selectedAppointment.set(null)"
+                aria-label="Close modal"
+                title="Close modal"
+                class="cf-modal-close-btn"
               >
-                {{ formatSlot(selectedAppointment()?.timeSlot) }}
-              </span>
+                <app-icon name="x" [size]="20"></app-icon>
+              </button>
             </div>
-            <div class="col-span-2">
-              <span class="text-slate-400 block mb-0.5">Status</span>
-              <app-status-badge
-                type="appointment"
-                [status]="selectedAppointment()?.status"
-                size="sm"
-              ></app-status-badge>
+            <div class="grid grid-cols-2 gap-3 text-xs">
+              <div>
+                <span class="text-slate-400 block mb-0.5">Patient Name</span>
+                <span class="font-bold text-slate-900 dark:text-white text-sm">
+                  {{ selectedAppointment()?.patientName }}
+                </span>
+              </div>
+              <div>
+                <span class="text-slate-400 block mb-0.5"
+                  >Consulting Doctor</span
+                >
+                <span class="font-bold text-slate-900 dark:text-white text-sm">
+                  {{ selectedAppointment()?.doctorName }}
+                </span>
+                <span class="text-[11px] text-indigo-600 block">
+                  {{ selectedAppointment()?.specialization }}
+                </span>
+              </div>
+              <div>
+                <span class="text-slate-400 block mb-0.5">Scheduled Date</span>
+                <span class="font-semibold text-slate-800 dark:text-slate-200">
+                  {{ formatDate(selectedAppointment()?.appointmentDate) }}
+                </span>
+              </div>
+              <div>
+                <span class="text-slate-400 block mb-0.5">Scheduled Slot</span>
+                <span
+                  class="font-semibold text-slate-800 dark:text-slate-200 font-mono"
+                >
+                  {{ formatSlot(selectedAppointment()?.timeSlot) }}
+                </span>
+              </div>
+              <div class="col-span-2">
+                <span class="text-slate-400 block mb-0.5">Status</span>
+                <app-status-badge
+                  type="appointment"
+                  [status]="selectedAppointment()?.status"
+                  size="sm"
+                ></app-status-badge>
+              </div>
+              <div
+                class="col-span-2 pt-2 border-t border-slate-100 dark:border-slate-800"
+              >
+                <span class="text-slate-400 block mb-0.5"
+                  >Reason for Visit</span
+                >
+                <p class="text-slate-700 dark:text-slate-300">
+                  {{ selectedAppointment()?.reason || "General Follow-up" }}
+                </p>
+              </div>
+              @if (selectedAppointment()?.notes) {
+                <div class="col-span-2">
+                  <span class="text-slate-400 block mb-0.5"
+                    >Clinical Notes</span
+                  >
+                  <p
+                    class="text-slate-700 dark:text-slate-300 whitespace-pre-wrap"
+                  >
+                    {{ selectedAppointment()?.notes }}
+                  </p>
+                </div>
+              }
             </div>
             <div
-              class="col-span-2 pt-2 border-t border-slate-100 dark:border-slate-800"
+              class="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800"
             >
-              <span class="text-slate-400 block mb-0.5">Reason for Visit</span>
-              <p class="text-slate-700 dark:text-slate-300">
-                {{ selectedAppointment()?.reason || "General Follow-up" }}
-              </p>
+              <button
+                type="button"
+                (click)="selectedAppointment.set(null)"
+                class="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 cursor-pointer"
+              >
+                Close
+              </button>
             </div>
-            <div *ngIf="selectedAppointment()?.notes" class="col-span-2">
-              <span class="text-slate-400 block mb-0.5">Clinical Notes</span>
-              <p class="text-slate-700 dark:text-slate-300 whitespace-pre-wrap">
-                {{ selectedAppointment()?.notes }}
-              </p>
-            </div>
-          </div>
-
-          <div
-            class="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800"
-          >
-            <button
-              type="button"
-              (click)="selectedAppointment.set(null)"
-              class="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 cursor-pointer"
-            >
-              Close
-            </button>
           </div>
         </div>
-      </div>
+      }
 
       <!-- Booking Modal -->
       <app-booking-modal

@@ -1,5 +1,5 @@
 import { Component, OnInit, inject, signal, computed } from "@angular/core";
-import { CommonModule } from "@angular/common";
+
 import { Router, RouterModule } from "@angular/router";
 import { AuthService } from "@core/services/auth.service";
 import { PatientService } from "@core/services/patient.service";
@@ -25,7 +25,7 @@ import { StatusBadgeComponent } from "@shared/components/status-badge/status-bad
 @Component({
   selector: "app-dashboard-page",
   standalone: true,
-  imports: [CommonModule, RouterModule, IconComponent, StatusBadgeComponent],
+  imports: [RouterModule, IconComponent, StatusBadgeComponent],
   template: `
     <div class="space-y-6">
       <!-- Welcome Banner with Live Real-time Clock -->
@@ -67,8 +67,7 @@ import { StatusBadgeComponent } from "@shared/components/status-badge/status-bad
               <span class="font-semibold text-white">
                 {{
                   formatRole(currentUser()?.roleName, currentUser()?.role)
-                }} </span
-              >.
+                }} </span>.
               {{
                 isPatient()
                   ? "Here is your personal healthcare portal and scheduled visits."
@@ -97,22 +96,24 @@ import { StatusBadgeComponent } from "@shared/components/status-badge/status-bad
               </div>
             </div>
 
-            <a
-              *ngIf="isPatient()"
-              routerLink="/appointments"
-              class="px-4 py-2 bg-blue-500 hover:bg-blue-400 text-white font-medium rounded-xl text-sm shadow-md flex items-center gap-2 transition-all cursor-pointer"
-            >
-              <app-icon name="calendar" [size]="16"></app-icon>
-              <span>Book Appointment</span>
-            </a>
-            <a
-              *ngIf="!isPatient()"
-              routerLink="/patients/new"
-              class="px-4 py-2 bg-blue-500 hover:bg-blue-400 text-white font-medium rounded-xl text-sm shadow-md flex items-center gap-2 transition-all cursor-pointer"
-            >
-              <app-icon name="user-plus" [size]="16"></app-icon>
-              <span>Register New Patient</span>
-            </a>
+            @if (isPatient()) {
+              <a
+                routerLink="/appointments"
+                class="px-4 py-2 bg-blue-500 hover:bg-blue-400 text-white font-medium rounded-xl text-sm shadow-md flex items-center gap-2 transition-all cursor-pointer"
+              >
+                <app-icon name="calendar" [size]="16"></app-icon>
+                <span>Book Appointment</span>
+              </a>
+            }
+            @if (!isPatient()) {
+              <a
+                routerLink="/patients/new"
+                class="px-4 py-2 bg-blue-500 hover:bg-blue-400 text-white font-medium rounded-xl text-sm shadow-md flex items-center gap-2 transition-all cursor-pointer"
+              >
+                <app-icon name="user-plus" [size]="16"></app-icon>
+                <span>Register New Patient</span>
+              </a>
+            }
           </div>
         </div>
       </div>
@@ -120,120 +121,126 @@ import { StatusBadgeComponent } from "@shared/components/status-badge/status-bad
       <!-- Real-time Metrics Cards Grid -->
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <!-- Metric 1: Total Patients (Staff) / My Appointments (Patient) -->
-        <div
-          *ngIf="isPatient()"
-          (click)="navigate('/appointments')"
-          class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm hover:shadow-md hover:border-purple-300 dark:hover:border-purple-700 transition-all cursor-pointer group"
-        >
-          <div class="flex justify-between items-start mb-3">
-            <span
-              class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors"
-            >
-              My Appointments
-            </span>
+        @if (isPatient()) {
+          <div
+            (click)="navigate('/appointments')"
+            class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm hover:shadow-md hover:border-purple-300 dark:hover:border-purple-700 transition-all cursor-pointer group"
+          >
+            <div class="flex justify-between items-start mb-3">
+              <span
+                class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors"
+              >
+                My Appointments
+              </span>
+              <div
+                class="p-2.5 bg-purple-100 text-purple-700 dark:bg-purple-950/80 dark:text-purple-300 border border-purple-200/80 dark:border-purple-800 rounded-xl"
+              >
+                <app-icon name="calendar" [size]="20"></app-icon>
+              </div>
+            </div>
+            <div class="text-2xl font-bold text-slate-800 dark:text-white">
+              {{ isAppointmentsLoading() ? "..." : appointments().length }}
+            </div>
             <div
-              class="p-2.5 bg-purple-100 text-purple-700 dark:bg-purple-950/80 dark:text-purple-300 border border-purple-200/80 dark:border-purple-800 rounded-xl"
+              class="text-xs text-purple-600 dark:text-purple-400 flex items-center gap-1 mt-1 font-medium"
             >
-              <app-icon name="calendar" [size]="20"></app-icon>
+              <app-icon name="clock" [size]="14"></app-icon>
+              <span>{{ todayScheduledCount() }} scheduled for today</span>
             </div>
           </div>
-          <div class="text-2xl font-bold text-slate-800 dark:text-white">
-            {{ isAppointmentsLoading() ? "..." : appointments().length }}
-          </div>
-          <div
-            class="text-xs text-purple-600 dark:text-purple-400 flex items-center gap-1 mt-1 font-medium"
-          >
-            <app-icon name="clock" [size]="14"></app-icon>
-            <span>{{ todayScheduledCount() }} scheduled for today</span>
-          </div>
-        </div>
+        }
 
-        <div
-          *ngIf="!isPatient()"
-          (click)="navigate('/patients')"
-          class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm hover:shadow-md hover:border-blue-300 dark:hover:border-blue-700 transition-all cursor-pointer group"
-        >
-          <div class="flex justify-between items-start mb-3">
-            <span
-              class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors"
-            >
-              Total Patients
-            </span>
+        @if (!isPatient()) {
+          <div
+            (click)="navigate('/patients')"
+            class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm hover:shadow-md hover:border-blue-300 dark:hover:border-blue-700 transition-all cursor-pointer group"
+          >
+            <div class="flex justify-between items-start mb-3">
+              <span
+                class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors"
+              >
+                Total Patients
+              </span>
+              <div
+                class="p-2.5 bg-blue-100 text-blue-700 dark:bg-blue-950/80 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800 rounded-xl"
+              >
+                <app-icon name="users" [size]="20"></app-icon>
+              </div>
+            </div>
+            <div class="text-2xl font-bold text-slate-800 dark:text-white">
+              {{ isPatientsLoading() ? "..." : totalPatientsCount() }}
+            </div>
             <div
-              class="p-2.5 bg-blue-100 text-blue-700 dark:bg-blue-950/80 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800 rounded-xl"
+              class="text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-1 mt-1 font-medium"
             >
-              <app-icon name="users" [size]="20"></app-icon>
+              <app-icon name="activity" [size]="14"></app-icon>
+              <span>Active registered records</span>
             </div>
           </div>
-          <div class="text-2xl font-bold text-slate-800 dark:text-white">
-            {{ isPatientsLoading() ? "..." : totalPatientsCount() }}
-          </div>
-          <div
-            class="text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-1 mt-1 font-medium"
-          >
-            <app-icon name="activity" [size]="14"></app-icon>
-            <span>Active registered records</span>
-          </div>
-        </div>
+        }
 
         <!-- Metric 2: Today Visits (Patient) / Hospital Appointments (Staff) -->
-        <div
-          *ngIf="isPatient()"
-          (click)="navigate('/appointments')"
-          class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm hover:shadow-md hover:border-blue-300 dark:hover:border-blue-700 transition-all cursor-pointer group"
-        >
-          <div class="flex justify-between items-start mb-3">
-            <span
-              class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors"
-            >
-              Today's Visits
-            </span>
+        @if (isPatient()) {
+          <div
+            (click)="navigate('/appointments')"
+            class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm hover:shadow-md hover:border-blue-300 dark:hover:border-blue-700 transition-all cursor-pointer group"
+          >
+            <div class="flex justify-between items-start mb-3">
+              <span
+                class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors"
+              >
+                Today's Visits
+              </span>
+              <div
+                class="p-2.5 bg-blue-100 text-blue-700 dark:bg-blue-950/80 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800 rounded-xl"
+              >
+                <app-icon name="clock" [size]="20"></app-icon>
+              </div>
+            </div>
+            <div class="text-2xl font-bold text-slate-800 dark:text-white">
+              {{ isAppointmentsLoading() ? "..." : todayScheduledCount() }}
+            </div>
             <div
-              class="p-2.5 bg-blue-100 text-blue-700 dark:bg-blue-950/80 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800 rounded-xl"
+              class="text-xs text-blue-600 dark:text-blue-400 flex items-center gap-1 mt-1 font-medium"
             >
-              <app-icon name="clock" [size]="20"></app-icon>
+              <app-icon name="activity" [size]="14"></app-icon>
+              <span>Active appointments today</span>
             </div>
           </div>
-          <div class="text-2xl font-bold text-slate-800 dark:text-white">
-            {{ isAppointmentsLoading() ? "..." : todayScheduledCount() }}
-          </div>
-          <div
-            class="text-xs text-blue-600 dark:text-blue-400 flex items-center gap-1 mt-1 font-medium"
-          >
-            <app-icon name="activity" [size]="14"></app-icon>
-            <span>Active appointments today</span>
-          </div>
-        </div>
+        }
 
-        <div
-          *ngIf="!isPatient()"
-          (click)="navigate('/appointments')"
-          class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm hover:shadow-md hover:border-purple-300 dark:hover:border-purple-700 transition-all cursor-pointer group"
-        >
-          <div class="flex justify-between items-start mb-3">
-            <span
-              class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors"
-            >
-              Appointments
-            </span>
+        @if (!isPatient()) {
+          <div
+            (click)="navigate('/appointments')"
+            class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm hover:shadow-md hover:border-purple-300 dark:hover:border-purple-700 transition-all cursor-pointer group"
+          >
+            <div class="flex justify-between items-start mb-3">
+              <span
+                class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors"
+              >
+                Appointments
+              </span>
+              <div
+                class="p-2.5 bg-purple-100 text-purple-700 dark:bg-purple-950/80 dark:text-purple-300 border border-purple-200/80 dark:border-purple-800 rounded-xl"
+              >
+                <app-icon name="calendar" [size]="20"></app-icon>
+              </div>
+            </div>
+            <div class="text-2xl font-bold text-slate-800 dark:text-white">
+              {{
+                isAppointmentsLoading()
+                  ? "..."
+                  : appointments().length + " Total"
+              }}
+            </div>
             <div
-              class="p-2.5 bg-purple-100 text-purple-700 dark:bg-purple-950/80 dark:text-purple-300 border border-purple-200/80 dark:border-purple-800 rounded-xl"
+              class="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-1"
             >
-              <app-icon name="calendar" [size]="20"></app-icon>
+              <app-icon name="clock" [size]="14"></app-icon>
+              <span>{{ todayScheduledCount() }} pending today</span>
             </div>
           </div>
-          <div class="text-2xl font-bold text-slate-800 dark:text-white">
-            {{
-              isAppointmentsLoading() ? "..." : appointments().length + " Total"
-            }}
-          </div>
-          <div
-            class="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-1"
-          >
-            <app-icon name="clock" [size]="14"></app-icon>
-            <span>{{ todayScheduledCount() }} pending today</span>
-          </div>
-        </div>
+        }
 
         <!-- Metric 3: Doctors On Duty -->
         <div
@@ -307,7 +314,7 @@ import { StatusBadgeComponent } from "@shared/components/status-badge/status-bad
           class="lg:col-span-2 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 space-y-4"
         >
           <!-- Patient View: Appointments Table -->
-          <ng-container *ngIf="isPatient()">
+          @if (isPatient()) {
             <div
               class="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-3"
             >
@@ -327,7 +334,6 @@ import { StatusBadgeComponent } from "@shared/components/status-badge/status-bad
                 <app-icon name="arrow-right" [size]="14"></app-icon>
               </a>
             </div>
-
             <div class="overflow-x-auto">
               <table class="w-full text-left text-sm table-fixed">
                 <thead
@@ -347,74 +353,79 @@ import { StatusBadgeComponent } from "@shared/components/status-badge/status-bad
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-                  <tr *ngIf="isAppointmentsLoading()">
-                    <td
-                      colspan="4"
-                      class="py-6 text-center text-xs text-slate-400"
+                  @if (isAppointmentsLoading()) {
+                    <tr>
+                      <td
+                        colspan="4"
+                        class="py-6 text-center text-xs text-slate-400"
+                      >
+                        Loading your appointments...
+                      </td>
+                    </tr>
+                  }
+                  @if (
+                    !isAppointmentsLoading() && appointments().length === 0
+                  ) {
+                    <tr>
+                      <td
+                        colspan="4"
+                        class="py-8 text-center text-xs text-slate-400"
+                      >
+                        No appointments booked yet. Click "Book Appointment" to
+                        schedule your visit.
+                      </td>
+                    </tr>
+                  }
+                  @for (apt of appointments(); track apt) {
+                    <tr
+                      (click)="
+                        navigate(
+                          '/appointments?appointmentId=' + apt.appointmentId
+                        )
+                      "
+                      class="hover:bg-blue-50/60 dark:hover:bg-slate-800/80 transition-colors cursor-pointer group"
                     >
-                      Loading your appointments...
-                    </td>
-                  </tr>
-                  <tr
-                    *ngIf="
-                      !isAppointmentsLoading() && appointments().length === 0
-                    "
-                  >
-                    <td
-                      colspan="4"
-                      class="py-8 text-center text-xs text-slate-400"
-                    >
-                      No appointments booked yet. Click "Book Appointment" to
-                      schedule your visit.
-                    </td>
-                  </tr>
-                  <tr
-                    *ngFor="let apt of appointments()"
-                    (click)="
-                      navigate(
-                        '/appointments?appointmentId=' + apt.appointmentId
-                      )
-                    "
-                    class="hover:bg-blue-50/60 dark:hover:bg-slate-800/80 transition-colors cursor-pointer group"
-                  >
-                    <td
-                      class="py-3.5 pl-3 pr-3 font-medium text-slate-800 dark:text-slate-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 truncate"
-                    >
-                      <div class="font-semibold">{{ apt.doctorName }}</div>
-                      <div class="text-xs text-slate-500 dark:text-slate-400">
-                        {{ apt.specialization || "General Consultation" }}
-                      </div>
-                    </td>
-                    <td
-                      class="py-3.5 px-3 text-slate-600 dark:text-slate-300 truncate"
-                    >
-                      {{ apt.reason || "Routine Checkup" }}
-                    </td>
-                    <td
-                      class="py-3.5 px-3 text-slate-600 dark:text-slate-300 whitespace-nowrap text-xs"
-                    >
-                      <div class="font-medium">
-                        {{ formatDate(apt.appointmentDate) }}
-                      </div>
-                      <div class="text-slate-500 dark:text-slate-400 font-mono">
-                        {{ formatSlot(apt.timeSlot) }}
-                      </div>
-                    </td>
-                    <td class="py-3.5 pl-3 pr-3 text-right whitespace-nowrap">
-                      <app-status-badge
-                        type="appointment"
-                        [status]="apt.status"
-                        size="sm"
-                      ></app-status-badge>
-                    </td>
-                  </tr>
+                      <td
+                        class="py-3.5 pl-3 pr-3 font-medium text-slate-800 dark:text-slate-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 truncate"
+                      >
+                        <div class="font-semibold">{{ apt.doctorName }}</div>
+                        <div class="text-xs text-slate-500 dark:text-slate-400">
+                          {{ apt.specialization || "General Consultation" }}
+                        </div>
+                      </td>
+                      <td
+                        class="py-3.5 px-3 text-slate-600 dark:text-slate-300 truncate"
+                      >
+                        {{ apt.reason || "Routine Checkup" }}
+                      </td>
+                      <td
+                        class="py-3.5 px-3 text-slate-600 dark:text-slate-300 whitespace-nowrap text-xs"
+                      >
+                        <div class="font-medium">
+                          {{ formatDate(apt.appointmentDate) }}
+                        </div>
+                        <div
+                          class="text-slate-500 dark:text-slate-400 font-mono"
+                        >
+                          {{ formatSlot(apt.timeSlot) }}
+                        </div>
+                      </td>
+                      <td class="py-3.5 pl-3 pr-3 text-right whitespace-nowrap">
+                        <app-status-badge
+                          type="appointment"
+                          [status]="apt.status"
+                          size="sm"
+                        ></app-status-badge>
+                      </td>
+                    </tr>
+                  }
                 </tbody>
               </table>
             </div>
-          </ng-container>
+          }
 
           <!-- Staff View: Recent Patients Table -->
-          <ng-container *ngIf="!isPatient()">
+          @if (!isPatient()) {
             <div
               class="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-3"
             >
@@ -434,7 +445,6 @@ import { StatusBadgeComponent } from "@shared/components/status-badge/status-bad
                 <app-icon name="arrow-right" [size]="14"></app-icon>
               </a>
             </div>
-
             <div class="overflow-x-auto">
               <table class="w-full text-left text-sm table-fixed">
                 <thead
@@ -454,137 +464,142 @@ import { StatusBadgeComponent } from "@shared/components/status-badge/status-bad
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-                  <tr *ngIf="isPatientsLoading()">
-                    <td
-                      colspan="4"
-                      class="py-6 text-center text-xs text-slate-400"
+                  @if (isPatientsLoading()) {
+                    <tr>
+                      <td
+                        colspan="4"
+                        class="py-6 text-center text-xs text-slate-400"
+                      >
+                        Loading recent records...
+                      </td>
+                    </tr>
+                  }
+                  @if (!isPatientsLoading() && recentPatients().length === 0) {
+                    <tr>
+                      <td
+                        colspan="4"
+                        class="py-8 text-center text-xs text-slate-400"
+                      >
+                        No patients registered yet.
+                      </td>
+                    </tr>
+                  }
+                  @for (p of recentPatients(); track p) {
+                    <tr
+                      (click)="navigate('/patients?patientId=' + p.patientId)"
+                      class="hover:bg-blue-50/60 dark:hover:bg-slate-800/80 transition-colors cursor-pointer group"
                     >
-                      Loading recent records...
-                    </td>
-                  </tr>
-                  <tr
-                    *ngIf="
-                      !isPatientsLoading() && recentPatients().length === 0
-                    "
-                  >
-                    <td
-                      colspan="4"
-                      class="py-8 text-center text-xs text-slate-400"
-                    >
-                      No patients registered yet.
-                    </td>
-                  </tr>
-                  <tr
-                    *ngFor="let p of recentPatients()"
-                    (click)="navigate('/patients?patientId=' + p.patientId)"
-                    class="hover:bg-blue-50/60 dark:hover:bg-slate-800/80 transition-colors cursor-pointer group"
-                  >
-                    <td
-                      class="py-3.5 pl-3 pr-3 font-mono text-xs font-semibold text-blue-600 dark:text-blue-400 group-hover:underline truncate"
-                    >
-                      {{ p.medicalRecordNumber }}
-                    </td>
-                    <td
-                      class="py-3.5 px-3 font-medium text-slate-800 dark:text-slate-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 truncate"
-                    >
-                      {{ p.fullName }}
-                    </td>
-                    <td
-                      class="py-3.5 px-3 text-slate-500 dark:text-slate-400 whitespace-nowrap"
-                    >
-                      {{ getAge(p.dateOfBirth) }} yrs
-                    </td>
-                    <td
-                      class="py-3.5 pl-3 pr-3 text-right text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap"
-                    >
-                      {{ formatDate(p.createdAt) }}
-                    </td>
-                  </tr>
+                      <td
+                        class="py-3.5 pl-3 pr-3 font-mono text-xs font-semibold text-blue-600 dark:text-blue-400 group-hover:underline truncate"
+                      >
+                        {{ p.medicalRecordNumber }}
+                      </td>
+                      <td
+                        class="py-3.5 px-3 font-medium text-slate-800 dark:text-slate-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 truncate"
+                      >
+                        {{ p.fullName }}
+                      </td>
+                      <td
+                        class="py-3.5 px-3 text-slate-500 dark:text-slate-400 whitespace-nowrap"
+                      >
+                        {{ getAge(p.dateOfBirth) }} yrs
+                      </td>
+                      <td
+                        class="py-3.5 pl-3 pr-3 text-right text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap"
+                      >
+                        {{ formatDate(p.createdAt) }}
+                      </td>
+                    </tr>
+                  }
                 </tbody>
               </table>
             </div>
-          </ng-container>
+          }
         </div>
 
         <!-- Right Column: Quick Operations & Upcoming Appointments -->
         <div class="space-y-6">
           <!-- Upcoming Appointments for Staff -->
-          <div
-            *ngIf="!isPatient()"
-            class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 space-y-4"
-          >
+          @if (!isPatient()) {
             <div
-              class="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-3"
+              class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 space-y-4"
             >
-              <div>
-                <h2 class="font-bold text-slate-900 dark:text-white text-base">
-                  Recent Appointments
-                </h2>
-                <p class="text-xs text-slate-400">Scheduled patient visits</p>
-              </div>
-              <a
-                routerLink="/appointments"
-                class="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 flex items-center gap-1 transition-colors"
-              >
-                <span>View All</span>
-                <app-icon name="arrow-right" [size]="14"></app-icon>
-              </a>
-            </div>
-
-            <div class="space-y-3">
               <div
-                *ngIf="isAppointmentsLoading()"
-                class="text-xs text-slate-400 py-4 text-center"
-              >
-                Loading appointments...
-              </div>
-              <div
-                *ngIf="!isAppointmentsLoading() && appointments().length === 0"
-                class="text-xs text-slate-400 py-4 text-center"
-              >
-                No appointments booked yet.
-              </div>
-              <div
-                *ngFor="let apt of recentAppointments()"
-                (click)="
-                  navigate('/appointments?appointmentId=' + apt.appointmentId)
-                "
-                class="p-3 bg-slate-50 dark:bg-slate-800/60 hover:bg-indigo-50/50 dark:hover:bg-slate-800 rounded-lg border border-slate-100 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-600 flex items-center justify-between text-xs cursor-pointer transition-all shadow-2xs group"
+                class="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-3"
               >
                 <div>
-                  <div
-                    class="font-semibold text-slate-800 dark:text-slate-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors"
+                  <h2
+                    class="font-bold text-slate-900 dark:text-white text-base"
                   >
-                    {{ apt.patientName }}
-                  </div>
-                  <div
-                    class="text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-0.5"
-                  >
-                    <app-icon
-                      name="stethoscope"
-                      [size]="12"
-                      className="text-indigo-500"
-                    ></app-icon>
-                    <span>{{ apt.doctorName }}</span>
-                  </div>
+                    Recent Appointments
+                  </h2>
+                  <p class="text-xs text-slate-400">Scheduled patient visits</p>
                 </div>
-                <div class="text-right">
+                <a
+                  routerLink="/appointments"
+                  class="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 flex items-center gap-1 transition-colors"
+                >
+                  <span>View All</span>
+                  <app-icon name="arrow-right" [size]="14"></app-icon>
+                </a>
+              </div>
+
+              <div class="space-y-3">
+                @if (isAppointmentsLoading()) {
+                  <div class="text-xs text-slate-400 py-4 text-center">
+                    Loading appointments...
+                  </div>
+                }
+                @if (!isAppointmentsLoading() && appointments().length === 0) {
+                  <div class="text-xs text-slate-400 py-4 text-center">
+                    No appointments booked yet.
+                  </div>
+                }
+                @for (apt of recentAppointments(); track apt) {
                   <div
-                    class="font-mono font-medium text-slate-700 dark:text-slate-300"
+                    (click)="
+                      navigate(
+                        '/appointments?appointmentId=' + apt.appointmentId
+                      )
+                    "
+                    class="p-3 bg-slate-50 dark:bg-slate-800/60 hover:bg-indigo-50/50 dark:hover:bg-slate-800 rounded-lg border border-slate-100 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-600 flex items-center justify-between text-xs cursor-pointer transition-all shadow-2xs group"
                   >
-                    {{ formatSlot(apt.timeSlot) }}
+                    <div>
+                      <div
+                        class="font-semibold text-slate-800 dark:text-slate-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors"
+                      >
+                        {{ apt.patientName }}
+                      </div>
+                      <div
+                        class="text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-0.5"
+                      >
+                        <app-icon
+                          name="stethoscope"
+                          [size]="12"
+                          className="text-indigo-500"
+                        ></app-icon>
+                        <span>{{ apt.doctorName }}</span>
+                      </div>
+                    </div>
+                    <div class="text-right">
+                      <div
+                        class="font-mono font-medium text-slate-700 dark:text-slate-300"
+                      >
+                        {{ formatSlot(apt.timeSlot) }}
+                      </div>
+                      <div class="mt-0.5">
+                        <app-status-badge
+                          type="appointment"
+                          [status]="apt.status"
+                          size="sm"
+                        ></app-status-badge>
+                      </div>
+                    </div>
                   </div>
-                  <div class="mt-0.5">
-                    <app-status-badge
-                      type="appointment"
-                      [status]="apt.status"
-                      size="sm"
-                    ></app-status-badge>
-                  </div>
-                </div>
+                }
               </div>
             </div>
-          </div>
+          }
 
           <!-- Quick Navigation / Operations Panel -->
           <div
@@ -594,7 +609,7 @@ import { StatusBadgeComponent } from "@shared/components/status-badge/status-bad
               {{ isPatient() ? "Quick Navigation" : "Quick Operations" }}
             </h2>
             <div class="grid grid-cols-2 gap-2">
-              <ng-container *ngIf="isPatient()">
+              @if (isPatient()) {
                 <a
                   routerLink="/appointments"
                   class="p-3 bg-purple-100/70 dark:bg-purple-950/60 hover:bg-purple-100 dark:hover:bg-purple-900/60 text-purple-900 dark:text-purple-200 border border-purple-200/90 dark:border-purple-800 rounded-xl text-xs font-semibold flex flex-col items-center gap-1.5 transition shadow-2xs cursor-pointer"
@@ -639,9 +654,9 @@ import { StatusBadgeComponent } from "@shared/components/status-badge/status-bad
                   ></app-icon>
                   <span>Health Record</span>
                 </a>
-              </ng-container>
+              }
 
-              <ng-container *ngIf="!isPatient()">
+              @if (!isPatient()) {
                 <a
                   routerLink="/patients/new"
                   class="p-3 bg-blue-100/70 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-900 dark:text-blue-200 border border-blue-200/90 dark:border-blue-800 rounded-xl text-xs font-semibold flex flex-col items-center gap-1.5 transition shadow-2xs cursor-pointer"
@@ -686,7 +701,7 @@ import { StatusBadgeComponent } from "@shared/components/status-badge/status-bad
                   ></app-icon>
                   <span>Patients</span>
                 </a>
-              </ng-container>
+              }
             </div>
           </div>
         </div>
@@ -748,35 +763,23 @@ export class DashboardPageComponent implements OnInit {
   readonly recentAppointments = computed(() => this.appointments().slice(0, 4));
 
   ngOnInit(): void {
-    console.log(
-      "[HMS Dashboard] Initializing dashboard page. Current User:",
-      this.currentUser()?.username,
-      "Role:",
-      this.currentUser()?.roleName,
-    );
     this.loadData();
   }
 
   loadData(): void {
     if (!this.authService.isAuthenticated()) {
-      console.warn(
-        "[HMS Dashboard] Aborting data load: user is not authenticated.",
-      );
       return;
     }
 
-    console.log("[HMS Dashboard] Loading dashboard metrics and data sets...");
     if (!this.isPatient()) {
       this.isPatientsLoading.set(true);
       this.patientService.getPatients("", 1, 5).subscribe({
         next: (res) => {
-          console.log("[HMS Dashboard] Patients loaded count:", res.totalCount);
           this.totalPatientsCount.set(res.totalCount);
           this.recentPatients.set(res.items);
           this.isPatientsLoading.set(false);
         },
-        error: (err) => {
-          console.error("[HMS Dashboard] Failed to load patients:", err);
+        error: () => {
           this.isPatientsLoading.set(false);
         },
       });
@@ -785,12 +788,10 @@ export class DashboardPageComponent implements OnInit {
     this.isDoctorsLoading.set(true);
     this.doctorService.getDoctors().subscribe({
       next: (docs) => {
-        console.log("[HMS Dashboard] Doctors loaded count:", docs.length);
         this.doctors.set(docs);
         this.isDoctorsLoading.set(false);
       },
-      error: (err) => {
-        console.error("[HMS Dashboard] Failed to load doctors:", err);
+      error: () => {
         this.isDoctorsLoading.set(false);
       },
     });
@@ -798,12 +799,10 @@ export class DashboardPageComponent implements OnInit {
     this.isDeptsLoading.set(true);
     this.doctorService.getDepartments().subscribe({
       next: (depts) => {
-        console.log("[HMS Dashboard] Departments loaded count:", depts.length);
         this.departments.set(depts);
         this.isDeptsLoading.set(false);
       },
-      error: (err) => {
-        console.error("[HMS Dashboard] Failed to load departments:", err);
+      error: () => {
         this.isDeptsLoading.set(false);
       },
     });
@@ -811,12 +810,10 @@ export class DashboardPageComponent implements OnInit {
     this.isAppointmentsLoading.set(true);
     this.appointmentService.getAppointments().subscribe({
       next: (apts) => {
-        console.log("[HMS Dashboard] Appointments loaded count:", apts.length);
         this.appointments.set(apts);
         this.isAppointmentsLoading.set(false);
       },
-      error: (err) => {
-        console.error("[HMS Dashboard] Failed to load appointments:", err);
+      error: () => {
         this.isAppointmentsLoading.set(false);
       },
     });

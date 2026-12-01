@@ -1,5 +1,5 @@
 import { Component, inject, signal, computed } from "@angular/core";
-import { CommonModule } from "@angular/common";
+
 import { FormsModule } from "@angular/forms";
 import { Router } from "@angular/router";
 import { NotificationService } from "@core/services/notification.service";
@@ -16,7 +16,6 @@ import { IconComponent } from "@shared/components/icon/icon.component";
   selector: "app-notification-page",
   standalone: true,
   imports: [
-    CommonModule,
     FormsModule,
     PageHeaderComponent,
     EmptyStateComponent,
@@ -30,15 +29,16 @@ import { IconComponent } from "@shared/components/icon/icon.component";
         iconName="bell"
       >
         <div actions>
-          <button
-            *ngIf="unreadCount() > 0"
-            type="button"
-            (click)="markAllAsRead()"
-            class="px-3.5 py-2 bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-300 hover:bg-blue-100 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer"
-          >
-            <app-icon name="check-circle" [size]="14"></app-icon>
-            <span>Mark All as Read</span>
-          </button>
+          @if (unreadCount() > 0) {
+            <button
+              type="button"
+              (click)="markAllAsRead()"
+              class="px-3.5 py-2 bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-300 hover:bg-blue-100 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer"
+            >
+              <app-icon name="check-circle" [size]="14"></app-icon>
+              <span>Mark All as Read</span>
+            </button>
+          }
         </div>
       </app-page-header>
 
@@ -71,10 +71,9 @@ import { IconComponent } from "@shared/components/icon/icon.component";
                 : 'text-slate-600 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400')
             "
           >
-            <span
-              class="w-2 h-2 rounded-full bg-blue-400"
-              *ngIf="unreadCount() > 0"
-            ></span>
+            @if (unreadCount() > 0) {
+              <span class="w-2 h-2 rounded-full bg-blue-400"></span>
+            }
             <span>Unread ({{ unreadCount() }})</span>
           </button>
           <button
@@ -135,181 +134,191 @@ import { IconComponent } from "@shared/components/icon/icon.component";
       <div
         class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden divide-y divide-slate-100 dark:divide-slate-800"
       >
-        <div
-          *ngIf="displayedNotifications().length === 0"
-          class="py-12 text-center"
-        >
-          <app-empty-state
-            iconName="bell"
-            title="No Notifications"
-            description="You are completely caught up!"
-          ></app-empty-state>
-        </div>
-
-        <div
-          *ngFor="let item of displayedNotifications()"
-          (click)="onNotificationClick(item)"
-          [class]="
-            'p-4 transition-all flex items-start gap-3.5 sm:gap-4 cursor-pointer ' +
-            (!item.isRead
-              ? 'border-l-4 border-l-blue-600 bg-blue-50/70 dark:bg-blue-950/35 hover:bg-blue-50/90 dark:hover:bg-blue-950/50'
-              : 'border-l-4 border-l-transparent hover:bg-slate-50 dark:hover:bg-slate-800/50 opacity-80 hover:opacity-100')
-          "
-        >
-          <!-- Category Icon with Unread Indicator -->
-          <div class="relative shrink-0 mt-0.5">
-            <div
-              [class]="'p-2.5 rounded-xl ' + getCategoryColor(item.category)"
-            >
-              <app-icon
-                [name]="getCategoryIcon(item.category)"
-                [size]="18"
-              ></app-icon>
-            </div>
-            <!-- Glowing Blue Dot for Unread -->
-            <span
-              *ngIf="!item.isRead"
-              class="absolute -top-1 -right-1 flex h-3 w-3"
-            >
-              <span
-                class="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"
-              ></span>
-              <span
-                class="relative inline-flex rounded-full h-3 w-3 bg-blue-600 border-2 border-white dark:border-slate-900"
-              ></span>
-            </span>
+        @if (loading()) {
+          <div
+            class="py-12 text-center text-xs text-slate-500 dark:text-slate-400"
+          >
+            Loading notifications...
           </div>
+        }
 
-          <!-- Content -->
-          <div class="flex-1 min-w-0 space-y-1.5">
-            <div class="flex items-center justify-between gap-2 flex-wrap">
-              <div class="flex items-center gap-2 min-w-0 flex-wrap">
-                <!-- Status Badge (UNREAD vs READ) -->
-                <span
-                  *ngIf="!item.isRead"
-                  class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-600 text-white shadow-2xs tracking-wider shrink-0"
-                >
+        @if (!loading() && error()) {
+          <div class="p-6 text-center text-xs text-rose-600 dark:text-rose-400">
+            {{ error() }}
+          </div>
+        }
+
+        @if (!loading() && !error() && displayedNotifications().length === 0) {
+          <div class="py-12 text-center">
+            <app-empty-state
+              iconName="bell"
+              title="No Notifications"
+              description="You are completely caught up!"
+            ></app-empty-state>
+          </div>
+        }
+
+        @for (item of displayedNotifications(); track item) {
+          <div
+            (click)="onNotificationClick(item)"
+            [class]="
+              'p-4 transition-all flex items-start gap-3.5 sm:gap-4 cursor-pointer ' +
+              (!item.isRead
+                ? 'border-l-4 border-l-blue-600 bg-blue-50/70 dark:bg-blue-950/35 hover:bg-blue-50/90 dark:hover:bg-blue-950/50'
+                : 'border-l-4 border-l-transparent hover:bg-slate-50 dark:hover:bg-slate-800/50 opacity-80 hover:opacity-100')
+            "
+          >
+            <!-- Category Icon with Unread Indicator -->
+            <div class="relative shrink-0 mt-0.5">
+              <div
+                [class]="'p-2.5 rounded-xl ' + getCategoryColor(item.category)"
+              >
+                <app-icon
+                  [name]="getCategoryIcon(item.category)"
+                  [size]="18"
+                ></app-icon>
+              </div>
+              <!-- Glowing Blue Dot for Unread -->
+              @if (!item.isRead) {
+                <span class="absolute -top-1 -right-1 flex h-3 w-3">
                   <span
-                    class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"
+                    class="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"
                   ></span>
-                  UNREAD
+                  <span
+                    class="relative inline-flex rounded-full h-3 w-3 bg-blue-600 border-2 border-white dark:border-slate-900"
+                  ></span>
                 </span>
+              }
+            </div>
+            <!-- Content -->
+            <div class="flex-1 min-w-0 space-y-1.5">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-2 min-w-0 flex-wrap">
+                  <!-- Status Badge (UNREAD vs READ) -->
+                  @if (!item.isRead) {
+                    <span
+                      class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-600 text-white shadow-2xs tracking-wider shrink-0"
+                    >
+                      <span
+                        class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"
+                      ></span>
+                      UNREAD
+                    </span>
+                  }
+                  @if (item.isRead) {
+                    <span
+                      class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 shrink-0"
+                    >
+                      <app-icon
+                        name="check-check"
+                        [size]="12"
+                        className="text-emerald-500"
+                      ></app-icon>
+                      READ
+                    </span>
+                  }
+                  <h4
+                    [class]="
+                      'text-sm truncate ' +
+                      (!item.isRead
+                        ? 'font-bold text-slate-950 dark:text-white'
+                        : 'font-semibold text-slate-700 dark:text-slate-300')
+                    "
+                  >
+                    {{ item.title }}
+                  </h4>
+                  <span
+                    [class]="
+                      'px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ' +
+                      getPriorityBadge(item.priority)
+                    "
+                  >
+                    {{ item.priority }}
+                  </span>
+                  <span
+                    class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
+                  >
+                    {{ item.category }}
+                  </span>
+                </div>
                 <span
-                  *ngIf="item.isRead"
-                  class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 shrink-0"
+                  class="text-xs text-slate-400 font-medium whitespace-nowrap"
                 >
-                  <app-icon
-                    name="check-check"
-                    [size]="12"
-                    className="text-emerald-500"
-                  ></app-icon>
-                  READ
-                </span>
-
-                <h4
-                  [class]="
-                    'text-sm truncate ' +
-                    (!item.isRead
-                      ? 'font-bold text-slate-950 dark:text-white'
-                      : 'font-semibold text-slate-700 dark:text-slate-300')
-                  "
-                >
-                  {{ item.title }}
-                </h4>
-
-                <span
-                  [class]="
-                    'px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ' +
-                    getPriorityBadge(item.priority)
-                  "
-                >
-                  {{ item.priority }}
-                </span>
-                <span
-                  class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
-                >
-                  {{ item.category }}
+                  {{ formatTimeAgo(item.createdAt) }}
                 </span>
               </div>
-
-              <span
-                class="text-xs text-slate-400 font-medium whitespace-nowrap"
+              <p
+                [class]="
+                  'text-xs leading-relaxed ' +
+                  (!item.isRead
+                    ? 'text-slate-800 dark:text-slate-200 font-medium'
+                    : 'text-slate-600 dark:text-slate-400')
+                "
               >
-                {{ formatTimeAgo(item.createdAt) }}
-              </span>
+                {{ item.message }}
+              </p>
             </div>
-
-            <p
-              [class]="
-                'text-xs leading-relaxed ' +
-                (!item.isRead
-                  ? 'text-slate-800 dark:text-slate-200 font-medium'
-                  : 'text-slate-600 dark:text-slate-400')
-              "
+            <!-- Actions -->
+            <div
+              class="flex items-center gap-1.5 shrink-0 self-center"
+              (click)="$event.stopPropagation()"
             >
-              {{ item.message }}
-            </p>
+              <!-- Professional Toggle Read / Unread Button -->
+              @if (!item.isRead) {
+                <button
+                  type="button"
+                  (click)="toggleRead(item)"
+                  title="Mark as Read"
+                  class="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-xl bg-blue-100 hover:bg-blue-200 text-blue-700 dark:bg-blue-900/60 dark:hover:bg-blue-800 dark:text-blue-200 transition cursor-pointer border border-blue-200 dark:border-blue-700/60 shadow-2xs"
+                >
+                  <app-icon name="mail-open" [size]="14"></app-icon>
+                  <span class="hidden sm:inline">Mark Read</span>
+                </button>
+              }
+              @if (item.isRead) {
+                <button
+                  type="button"
+                  (click)="toggleRead(item)"
+                  title="Mark as Unread"
+                  class="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 transition cursor-pointer border border-slate-200 dark:border-slate-700"
+                >
+                  <app-icon name="mail" [size]="14"></app-icon>
+                  <span class="hidden sm:inline">Mark Unread</span>
+                </button>
+              }
+              <!-- Archive Button -->
+              @if (!item.isArchived) {
+                <button
+                  type="button"
+                  (click)="archive(item.id)"
+                  title="Archive Notification"
+                  class="p-2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition border border-transparent hover:border-slate-200 dark:hover:border-slate-700"
+                >
+                  <app-icon name="download" [size]="15"></app-icon>
+                </button>
+              }
+              @if (item.isArchived) {
+                <button
+                  type="button"
+                  (click)="unarchive(item.id)"
+                  title="Unarchive"
+                  class="p-2 text-slate-400 hover:text-indigo-600 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition"
+                >
+                  <app-icon name="upload" [size]="15"></app-icon>
+                </button>
+              }
+              <!-- Delete Button -->
+              <button
+                type="button"
+                (click)="delete(item.id)"
+                title="Delete Notification"
+                class="p-2 text-slate-400 hover:text-rose-600 rounded-xl hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer transition"
+              >
+                <app-icon name="trash-2" [size]="15"></app-icon>
+              </button>
+            </div>
           </div>
-
-          <!-- Actions -->
-          <div
-            class="flex items-center gap-1.5 shrink-0 self-center"
-            (click)="$event.stopPropagation()"
-          >
-            <!-- Professional Toggle Read / Unread Button -->
-            <button
-              *ngIf="!item.isRead"
-              type="button"
-              (click)="toggleRead(item)"
-              title="Mark as Read"
-              class="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-xl bg-blue-100 hover:bg-blue-200 text-blue-700 dark:bg-blue-900/60 dark:hover:bg-blue-800 dark:text-blue-200 transition cursor-pointer border border-blue-200 dark:border-blue-700/60 shadow-2xs"
-            >
-              <app-icon name="mail-open" [size]="14"></app-icon>
-              <span class="hidden sm:inline">Mark Read</span>
-            </button>
-
-            <button
-              *ngIf="item.isRead"
-              type="button"
-              (click)="toggleRead(item)"
-              title="Mark as Unread"
-              class="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 transition cursor-pointer border border-slate-200 dark:border-slate-700"
-            >
-              <app-icon name="mail" [size]="14"></app-icon>
-              <span class="hidden sm:inline">Mark Unread</span>
-            </button>
-
-            <!-- Archive Button -->
-            <button
-              *ngIf="!item.isArchived"
-              type="button"
-              (click)="archive(item.id)"
-              title="Archive Notification"
-              class="p-2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition border border-transparent hover:border-slate-200 dark:hover:border-slate-700"
-            >
-              <app-icon name="download" [size]="15"></app-icon>
-            </button>
-            <button
-              *ngIf="item.isArchived"
-              type="button"
-              (click)="unarchive(item.id)"
-              title="Unarchive"
-              class="p-2 text-slate-400 hover:text-indigo-600 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition"
-            >
-              <app-icon name="upload" [size]="15"></app-icon>
-            </button>
-
-            <!-- Delete Button -->
-            <button
-              type="button"
-              (click)="delete(item.id)"
-              title="Delete Notification"
-              class="p-2 text-slate-400 hover:text-rose-600 rounded-xl hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer transition"
-            >
-              <app-icon name="trash-2" [size]="15"></app-icon>
-            </button>
-          </div>
-        </div>
+        }
       </div>
     </div>
   `,
@@ -322,6 +331,8 @@ export class NotificationPageComponent {
   readonly archivedList = this.notificationService.archivedList;
   readonly unreadCount = this.notificationService.unreadCount;
   readonly urgentCount = this.notificationService.urgentCount;
+  readonly loading = this.notificationService.loading;
+  readonly error = this.notificationService.error;
 
   readonly readCount = computed(
     () => this.activeList().filter((n) => n.isRead).length,

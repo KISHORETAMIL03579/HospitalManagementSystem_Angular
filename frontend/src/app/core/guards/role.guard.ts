@@ -49,7 +49,6 @@ export const roleGuard: CanActivateFn = (route: ActivatedRouteSnapshot) => {
   const router = inject(Router);
 
   if (!authService.isAuthenticated()) {
-    console.warn("[HMS RoleGuard] Not authenticated, redirecting to /login.");
     return router.createUrlTree(["/login"]);
   }
 
@@ -61,9 +60,6 @@ export const roleGuard: CanActivateFn = (route: ActivatedRouteSnapshot) => {
 
   const user = authService.currentUser();
   if (!user) {
-    console.warn(
-      "[HMS RoleGuard] No user data available yet for role check. Fallback to /.",
-    );
     return router.createUrlTree(["/"]);
   }
 
@@ -77,8 +73,5 @@ export const roleGuard: CanActivateFn = (route: ActivatedRouteSnapshot) => {
     return true;
   }
 
-  console.warn(
-    `[HMS RoleGuard] Access denied for user '${user.username}' (level ${userLevel}). Redirecting to /.`,
-  );
   return router.createUrlTree(["/"]);
 };

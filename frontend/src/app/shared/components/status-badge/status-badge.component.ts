@@ -1,5 +1,4 @@
 import { Component, Input, ChangeDetectionStrategy } from "@angular/core";
-import { CommonModule } from "@angular/common";
 import { IconComponent } from "../icon/icon.component";
 import { AppointmentStatus } from "../../../core/models/appointment.models";
 
@@ -9,59 +8,57 @@ export type BadgeVariant =
 @Component({
   selector: "app-status-badge",
   standalone: true,
-  imports: [CommonModule, IconComponent],
+  imports: [IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <!-- 1. Appointment Status Badge -->
-    <ng-container
-      *ngIf="type === 'appointment' && status !== undefined && status !== null"
-    >
+    @if (type === "appointment" && status !== undefined && status !== null) {
       <span
         [title]="title || ''"
-        [ngClass]="[
-          'inline-flex items-center rounded-full font-semibold border',
-          sizeClasses,
-          className,
-          appointmentClasses,
-        ]"
+        [class]="
+          'inline-flex items-center rounded-full font-semibold border ' +
+          sizeClasses +
+          ' ' +
+          className +
+          ' ' +
+          appointmentClasses
+        "
       >
         <app-icon [name]="appointmentIcon" [size]="14"></app-icon>
         <span>{{ appointmentLabel }}</span>
       </span>
-    </ng-container>
+    }
 
     <!-- 2. Staff Registration Request Status Badge -->
-    <ng-container
-      *ngIf="
-        type === 'staffApproval' && status !== undefined && status !== null
-      "
-    >
+    @if (type === "staffApproval" && status !== undefined && status !== null) {
       <span
         [title]="title || ''"
-        [ngClass]="[
-          'inline-flex items-center rounded-full font-semibold border',
-          sizeClasses,
-          className,
-          staffApprovalClasses,
-        ]"
+        [class]="
+          'inline-flex items-center rounded-full font-semibold border ' +
+          sizeClasses +
+          ' ' +
+          className +
+          ' ' +
+          staffApprovalClasses
+        "
       >
         <app-icon [name]="staffApprovalIcon" [size]="14"></app-icon>
         <span>{{ staffApprovalLabel }}</span>
       </span>
-    </ng-container>
+    }
 
     <!-- 3. Email Delivery Status Badge -->
-    <ng-container
-      *ngIf="type === 'email' && status !== undefined && status !== null"
-    >
+    @if (type === "email" && status !== undefined && status !== null) {
       <span
         [title]="title || ''"
-        [ngClass]="[
-          'inline-flex items-center rounded-full font-semibold border',
-          sizeClasses,
-          className,
-          emailClasses,
-        ]"
+        [class]="
+          'inline-flex items-center rounded-full font-semibold border ' +
+          sizeClasses +
+          ' ' +
+          className +
+          ' ' +
+          emailClasses
+        "
       >
         <app-icon
           [name]="emailIcon"
@@ -70,43 +67,49 @@ export type BadgeVariant =
         ></app-icon>
         <span>{{ emailLabel }}</span>
       </span>
-    </ng-container>
+    }
 
     <!-- 4. Active / Inactive Status Badge -->
-    <ng-container *ngIf="type === 'active'">
+    @if (type === "active") {
       <span
         [title]="title || ''"
-        [ngClass]="[
-          'inline-flex items-center rounded-full font-semibold border',
-          sizeClasses,
-          className,
-          isActive
+        [class]="
+          'inline-flex items-center rounded-full font-semibold border ' +
+          sizeClasses +
+          ' ' +
+          className +
+          ' ' +
+          (isActive
             ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800'
-            : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700',
-        ]"
+            : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700')
+        "
       >
         <span
-          class="w-1.5 h-1.5 rounded-full"
-          [ngClass]="isActive ? 'bg-emerald-500' : 'bg-slate-400'"
+          [class]="
+            'w-1.5 h-1.5 rounded-full ' +
+            (isActive ? 'bg-emerald-500' : 'bg-slate-400')
+          "
         ></span>
         <span>{{ label || (isActive ? "Active" : "Inactive") }}</span>
       </span>
-    </ng-container>
+    }
 
     <!-- 5. Generic Custom Badge -->
-    <ng-container *ngIf="type === 'custom'">
+    @if (type === "custom") {
       <span
         [title]="title || ''"
-        [ngClass]="[
-          'inline-flex items-center rounded-full font-semibold border',
-          sizeClasses,
-          className,
-          customColorClass,
-        ]"
+        [class]="
+          'inline-flex items-center rounded-full font-semibold border ' +
+          sizeClasses +
+          ' ' +
+          className +
+          ' ' +
+          customColorClass
+        "
       >
         <span>{{ label || statusString }}</span>
       </span>
-    </ng-container>
+    }
   `,
 })
 export class StatusBadgeComponent {

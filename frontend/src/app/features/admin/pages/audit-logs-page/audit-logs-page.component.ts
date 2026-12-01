@@ -1,7 +1,7 @@
 import { Component, OnInit, inject, signal } from "@angular/core";
-import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { RouterModule } from "@angular/router";
+import { DateTime } from "luxon";
 import { AuditService } from "@core/services/audit.service";
 import { AuditLogDto, AuditLogFilter } from "@core/models/audit.models";
 import { PageHeaderComponent } from "@shared/components/page-header/page-header.component";
@@ -10,13 +10,7 @@ import { IconComponent } from "@shared/components/icon/icon.component";
 @Component({
   selector: "app-audit-logs-page",
   standalone: true,
-  imports: [
-    CommonModule,
-    FormsModule,
-    RouterModule,
-    PageHeaderComponent,
-    IconComponent,
-  ],
+  imports: [FormsModule, RouterModule, PageHeaderComponent, IconComponent],
   template: `
     <div class="space-y-6">
       <!-- Page Header -->
@@ -160,116 +154,124 @@ import { IconComponent } from "@shared/components/icon/icon.component";
             </thead>
             <tbody class="divide-y divide-slate-100 dark:divide-slate-800/60">
               <!-- Loading Skeleton -->
-              <tr *ngIf="isLoading()" class="animate-pulse">
-                <td colspan="7" class="py-8 text-center text-slate-400">
-                  <div class="inline-flex items-center gap-2">
-                    <app-icon
-                      name="refresh-cw"
-                      [size]="16"
-                      className="animate-spin text-indigo-500"
-                    ></app-icon>
-                    <span>Retrieving audit trail...</span>
-                  </div>
-                </td>
-              </tr>
+              @if (isLoading()) {
+                <tr class="animate-pulse">
+                  <td colspan="7" class="py-8 text-center text-slate-400">
+                    <div class="inline-flex items-center gap-2">
+                      <app-icon
+                        name="refresh-cw"
+                        [size]="16"
+                        className="animate-spin text-indigo-500"
+                      ></app-icon>
+                      <span>Retrieving audit trail...</span>
+                    </div>
+                  </td>
+                </tr>
+              }
 
               <!-- Empty State -->
-              <tr *ngIf="!isLoading() && logs().length === 0">
-                <td colspan="7" class="py-12 text-center text-slate-400">
-                  <app-icon
-                    name="shield-check"
-                    [size]="32"
-                    className="mx-auto mb-2 text-slate-300 dark:text-slate-600"
-                  ></app-icon>
-                  <p class="font-medium text-slate-600 dark:text-slate-400">
-                    No audit events match your criteria
-                  </p>
-                  <p class="text-[11px] text-slate-400 mt-1">
-                    Audit events are created whenever sensitive records are
-                    modified or security events occur.
-                  </p>
-                </td>
-              </tr>
+              @if (!isLoading() && logs().length === 0) {
+                <tr>
+                  <td colspan="7" class="py-12 text-center text-slate-400">
+                    <app-icon
+                      name="shield-check"
+                      [size]="32"
+                      className="mx-auto mb-2 text-slate-300 dark:text-slate-600"
+                    ></app-icon>
+                    <p class="font-medium text-slate-600 dark:text-slate-400">
+                      No audit events match your criteria
+                    </p>
+                    <p class="text-[11px] text-slate-400 mt-1">
+                      Audit events are created whenever sensitive records are
+                      modified or security events occur.
+                    </p>
+                  </td>
+                </tr>
+              }
 
               <!-- Log Rows -->
-              <tr
-                *ngFor="let item of logs()"
-                class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition"
-              >
-                <td
-                  class="py-3 px-4 whitespace-nowrap font-mono text-[11px] text-slate-500 dark:text-slate-400"
+              @for (item of logs(); track item) {
+                <tr
+                  class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition"
                 >
-                  {{ item.timestampUtc | date: "yyyy-MM-dd HH:mm:ss" }} UTC
-                </td>
-                <td class="py-3 px-4 whitespace-nowrap">
-                  <span
-                    class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider"
-                    [ngClass]="getActionBadgeClass(item.action)"
+                  <td
+                    class="py-3 px-4 whitespace-nowrap font-mono text-[11px] text-slate-500 dark:text-slate-400"
                   >
-                    {{ item.action }}
-                  </span>
-                </td>
-                <td class="py-3 px-4 whitespace-nowrap">
-                  <div class="font-semibold text-slate-800 dark:text-slate-200">
-                    {{ item.entityName }}
-                  </div>
-                  <div
-                    *ngIf="item.entityId"
-                    class="text-[10px] text-slate-400 font-mono"
+                    {{ formatTimestampUtc(item.timestampUtc) }}
+                  </td>
+                  <td class="py-3 px-4 whitespace-nowrap">
+                    <span
+                      [class]="
+                        'px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider ' +
+                        getActionBadgeClass(item.action)
+                      "
+                    >
+                      {{ item.action }}
+                    </span>
+                  </td>
+                  <td class="py-3 px-4 whitespace-nowrap">
+                    <div
+                      class="font-semibold text-slate-800 dark:text-slate-200"
+                    >
+                      {{ item.entityName }}
+                    </div>
+                    @if (item.entityId) {
+                      <div class="text-[10px] text-slate-400 font-mono">
+                        ID: {{ item.entityId }}
+                      </div>
+                    }
+                  </td>
+                  <td class="py-3 px-4 whitespace-nowrap">
+                    <div class="font-medium text-slate-700 dark:text-slate-300">
+                      {{
+                        item.username ||
+                          item.userEmail ||
+                          item.userId ||
+                          "Anonymous / System"
+                      }}
+                    </div>
+                    @if (item.role) {
+                      <div class="text-[10px] text-slate-400">
+                        Role: <span class="capitalize">{{ item.role }}</span>
+                      </div>
+                    }
+                  </td>
+                  <td
+                    class="py-3 px-4 whitespace-nowrap font-mono text-[11px] text-slate-500 dark:text-slate-400"
                   >
-                    ID: {{ item.entityId }}
-                  </div>
-                </td>
-                <td class="py-3 px-4 whitespace-nowrap">
-                  <div class="font-medium text-slate-700 dark:text-slate-300">
-                    {{
-                      item.username ||
-                        item.userEmail ||
-                        item.userId ||
-                        "Anonymous / System"
-                    }}
-                  </div>
-                  <div *ngIf="item.role" class="text-[10px] text-slate-400">
-                    Role: <span class="capitalize">{{ item.role }}</span>
-                  </div>
-                </td>
-                <td
-                  class="py-3 px-4 whitespace-nowrap font-mono text-[11px] text-slate-500 dark:text-slate-400"
-                >
-                  <span
-                    *ngIf="item.correlationId"
-                    class="bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md text-[10px] text-indigo-600 dark:text-indigo-400 select-all"
-                    title="Click to copy trace ID"
+                    @if (item.correlationId) {
+                      <span
+                        class="bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md text-[10px] text-indigo-600 dark:text-indigo-400 select-all"
+                        title="Click to copy trace ID"
+                      >
+                        {{ item.correlationId }}
+                      </span>
+                    }
+                    @if (!item.correlationId) {
+                      <span class="text-slate-300 dark:text-slate-600">—</span>
+                    }
+                  </td>
+                  <td
+                    class="py-3 px-4 whitespace-nowrap font-mono text-[11px] text-slate-500 dark:text-slate-400"
                   >
-                    {{ item.correlationId }}
-                  </span>
-                  <span
-                    *ngIf="!item.correlationId"
-                    class="text-slate-300 dark:text-slate-600"
-                    >—</span
-                  >
-                </td>
-                <td
-                  class="py-3 px-4 whitespace-nowrap font-mono text-[11px] text-slate-500 dark:text-slate-400"
-                >
-                  {{ item.ipAddress || item.clientIp || "—" }}
-                </td>
-                <td class="py-3 px-4 whitespace-nowrap text-right">
-                  <button
-                    *ngIf="item.oldValues || item.newValues || item.details"
-                    type="button"
-                    (click)="inspectLog(item)"
-                    class="px-2.5 py-1 text-[11px] font-medium bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-indigo-600 dark:text-indigo-400 rounded-lg transition cursor-pointer"
-                  >
-                    View Details
-                  </button>
-                  <span
-                    *ngIf="!item.oldValues && !item.newValues && !item.details"
-                    class="text-slate-300 dark:text-slate-600"
-                    >—</span
-                  >
-                </td>
-              </tr>
+                    {{ item.ipAddress || item.clientIp || "—" }}
+                  </td>
+                  <td class="py-3 px-4 whitespace-nowrap text-right">
+                    @if (item.oldValues || item.newValues || item.details) {
+                      <button
+                        type="button"
+                        (click)="inspectLog(item)"
+                        class="px-2.5 py-1 text-[11px] font-medium bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-indigo-600 dark:text-indigo-400 rounded-lg transition cursor-pointer"
+                      >
+                        View Details
+                      </button>
+                    }
+                    @if (!item.oldValues && !item.newValues && !item.details) {
+                      <span class="text-slate-300 dark:text-slate-600">—</span>
+                    }
+                  </td>
+                </tr>
+              }
             </tbody>
           </table>
         </div>
@@ -305,110 +307,117 @@ import { IconComponent } from "@shared/components/icon/icon.component";
       </div>
 
       <!-- Detail Modal / Diff Viewer -->
-      <div
-        *ngIf="selectedLog()"
-        class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
-      >
+      @if (selectedLog()) {
         <div
-          class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-2xl max-h-[85vh] flex flex-col shadow-xl overflow-hidden"
+          class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
         >
           <div
-            class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between"
+            class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-2xl max-h-[85vh] flex flex-col shadow-xl overflow-hidden"
           >
-            <div class="flex items-center gap-2">
-              <span class="text-sm font-bold text-slate-900 dark:text-white">
-                Event Detail & State Mutation
-              </span>
-              <span
-                class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase"
-                [ngClass]="getActionBadgeClass(selectedLog()!.action)"
-              >
-                {{ selectedLog()!.action }}
-              </span>
-            </div>
-            <button
-              type="button"
-              (click)="selectedLog.set(null)"
-              class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
-            >
-              <app-icon name="x" [size]="18"></app-icon>
-            </button>
-          </div>
-
-          <div class="p-5 overflow-y-auto space-y-4 text-xs">
             <div
-              class="grid grid-cols-2 gap-4 text-slate-600 dark:text-slate-300"
+              class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between"
             >
-              <div>
-                <span class="text-slate-400 font-semibold">Entity:</span>
-                {{ selectedLog()!.entityName }}
-              </div>
-              <div>
-                <span class="text-slate-400 font-semibold">Entity ID:</span>
-                {{ selectedLog()!.entityId || "—" }}
-              </div>
-              <div>
-                <span class="text-slate-400 font-semibold">Actor:</span>
-                {{ selectedLog()!.userEmail || selectedLog()!.userId }}
-              </div>
-              <div>
-                <span class="text-slate-400 font-semibold"
-                  >Correlation ID:</span
-                >
+              <div class="flex items-center gap-2">
+                <span class="text-sm font-bold text-slate-900 dark:text-white">
+                  Event Detail & State Mutation
+                </span>
                 <span
-                  class="font-mono text-[10px] text-indigo-600 dark:text-indigo-400 ml-1"
-                  >{{ selectedLog()!.correlationId }}</span
+                  [class]="
+                    'px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ' +
+                    getActionBadgeClass(selectedLog()!.action)
+                  "
                 >
+                  {{ selectedLog()!.action }}
+                </span>
               </div>
-            </div>
-
-            <!-- Details Note -->
-            <div
-              *ngIf="selectedLog()!.details"
-              class="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-800"
-            >
-              <span class="text-slate-400 font-semibold block mb-1"
-                >Details:</span
+              <button
+                type="button"
+                (click)="selectedLog.set(null)"
+                class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
               >
-              <p class="text-slate-700 dark:text-slate-200">
-                {{ selectedLog()!.details }}
-              </p>
+                <app-icon name="x" [size]="18"></app-icon>
+              </button>
             </div>
-
-            <!-- Old Values -->
-            <div *ngIf="selectedLog()!.oldValues">
-              <h4 class="font-semibold text-slate-700 dark:text-slate-200 mb-1">
-                Prior State (Old Values)
-              </h4>
-              <pre
-                class="bg-slate-100 dark:bg-slate-800 p-3 rounded-xl font-mono text-[11px] overflow-x-auto text-rose-700 dark:text-rose-400"
-                >{{ formatJson(selectedLog()!.oldValues) }}</pre>
+            <div class="p-5 overflow-y-auto space-y-4 text-xs">
+              <div
+                class="grid grid-cols-2 gap-4 text-slate-600 dark:text-slate-300"
+              >
+                <div>
+                  <span class="text-slate-400 font-semibold">Entity:</span>
+                  {{ selectedLog()!.entityName }}
+                </div>
+                <div>
+                  <span class="text-slate-400 font-semibold">Entity ID:</span>
+                  {{ selectedLog()!.entityId || "—" }}
+                </div>
+                <div>
+                  <span class="text-slate-400 font-semibold">Actor:</span>
+                  {{ selectedLog()!.userEmail || selectedLog()!.userId }}
+                </div>
+                <div>
+                  <span class="text-slate-400 font-semibold"
+                    >Correlation ID:</span
+                  >
+                  <span
+                    class="font-mono text-[10px] text-indigo-600 dark:text-indigo-400 ml-1"
+                    >{{ selectedLog()!.correlationId }}</span
+                  >
+                </div>
+              </div>
+              <!-- Details Note -->
+              @if (selectedLog()!.details) {
+                <div
+                  class="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-800"
+                >
+                  <span class="text-slate-400 font-semibold block mb-1"
+                    >Details:</span
+                  >
+                  <p class="text-slate-700 dark:text-slate-200">
+                    {{ selectedLog()!.details }}
+                  </p>
+                </div>
+              }
+              <!-- Old Values -->
+              @if (selectedLog()!.oldValues) {
+                <div>
+                  <h4
+                    class="font-semibold text-slate-700 dark:text-slate-200 mb-1"
+                  >
+                    Prior State (Old Values)
+                  </h4>
+                  <pre
+                    class="bg-slate-100 dark:bg-slate-800 p-3 rounded-xl font-mono text-[11px] overflow-x-auto text-rose-700 dark:text-rose-400"
+                    >{{ formatJson(selectedLog()!.oldValues) }}</pre>
+                </div>
+              }
+              <!-- New Values -->
+              @if (selectedLog()!.newValues) {
+                <div>
+                  <h4
+                    class="font-semibold text-slate-700 dark:text-slate-200 mb-1"
+                  >
+                    Mutated State (New Values)
+                  </h4>
+                  <pre
+                    class="bg-slate-100 dark:bg-slate-800 p-3 rounded-xl font-mono text-[11px] overflow-x-auto text-emerald-700 dark:text-emerald-400"
+                    >{{ formatJson(selectedLog()!.newValues) }}</pre>
+                </div>
+              }
             </div>
-
-            <!-- New Values -->
-            <div *ngIf="selectedLog()!.newValues">
-              <h4 class="font-semibold text-slate-700 dark:text-slate-200 mb-1">
-                Mutated State (New Values)
-              </h4>
-              <pre
-                class="bg-slate-100 dark:bg-slate-800 p-3 rounded-xl font-mono text-[11px] overflow-x-auto text-emerald-700 dark:text-emerald-400"
-                >{{ formatJson(selectedLog()!.newValues) }}</pre>
-            </div>
-          </div>
-
-          <div
-            class="p-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 flex justify-end"
-          >
-            <button
-              type="button"
-              (click)="selectedLog.set(null)"
-              class="px-4 py-1.5 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-200 rounded-xl text-xs font-semibold transition cursor-pointer"
+            <div
+              class="p-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 flex justify-end"
             >
-              Close
-            </button>
+              <button
+                type="button"
+                (click)="selectedLog.set(null)"
+                class="px-4 py-1.5 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-200 rounded-xl text-xs font-semibold transition cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+      }
     </div>
   `,
 })
@@ -532,5 +541,11 @@ export class AuditLogsPageComponent implements OnInit {
       return "bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-400 border border-purple-200 dark:border-purple-800";
     }
     return "bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-300 border border-slate-200 dark:border-slate-700";
+  }
+
+  formatTimestampUtc(iso?: string | null): string {
+    if (!iso) return "—";
+    const dt = DateTime.fromISO(iso, { zone: "utc" });
+    return dt.isValid ? `${dt.toFormat("yyyy-MM-dd HH:mm:ss")} UTC` : iso;
   }
 }

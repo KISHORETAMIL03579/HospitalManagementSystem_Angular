@@ -5,13 +5,13 @@ import {
   EventEmitter,
   ChangeDetectionStrategy,
 } from "@angular/core";
-import { CommonModule } from "@angular/common";
+
 import { IconComponent } from "@shared/components/icon/icon.component";
 
 @Component({
   selector: "app-stat-card",
   standalone: true,
-  imports: [CommonModule, IconComponent],
+  imports: [IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
@@ -34,23 +34,25 @@ import { IconComponent } from "@shared/components/icon/icon.component";
         >
           {{ value }}
         </p>
-        <p
-          *ngIf="subtitle"
-          class="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5 truncate"
-        >
-          {{ subtitle }}
-        </p>
+        @if (subtitle) {
+          <p
+            class="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5 truncate"
+          >
+            {{ subtitle }}
+          </p>
+        }
       </div>
 
-      <div
-        *ngIf="icon"
-        [class]="
-          'w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ' +
-          iconColorClass
-        "
-      >
-        <app-icon [name]="icon" [size]="iconSize"></app-icon>
-      </div>
+      @if (icon) {
+        <div
+          [class]="
+            'w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ' +
+            iconColorClass
+          "
+        >
+          <app-icon [name]="icon" [size]="iconSize"></app-icon>
+        </div>
+      }
     </div>
   `,
   styles: [

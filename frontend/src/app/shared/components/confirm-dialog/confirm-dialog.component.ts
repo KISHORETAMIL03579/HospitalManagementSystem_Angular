@@ -5,7 +5,7 @@ import {
   Input,
   Output,
 } from "@angular/core";
-import { CommonModule } from "@angular/common";
+
 import { IconComponent } from "@shared/components/icon/icon.component";
 
 export type ConfirmVariant = "danger" | "warning" | "primary" | "info";
@@ -22,7 +22,7 @@ export interface ConfirmDialogOptions {
 @Component({
   selector: "app-confirm-dialog",
   standalone: true,
-  imports: [CommonModule, IconComponent],
+  imports: [IconComponent],
   template: `
     <div
       role="alertdialog"

@@ -5,13 +5,13 @@ import {
   EventEmitter,
   ChangeDetectionStrategy,
 } from "@angular/core";
-import { CommonModule } from "@angular/common";
+
 import { IconComponent } from "@shared/components/icon/icon.component";
 
 @Component({
   selector: "app-pagination",
   standalone: true,
-  imports: [CommonModule, IconComponent],
+  imports: [IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
@@ -21,12 +21,11 @@ import { IconComponent } from "@shared/components/icon/icon.component";
         <span class="font-medium">
           Page {{ currentPage }} of {{ safeTotalPages }}
         </span>
-        <span
-          *ngIf="totalItems !== undefined"
-          class="text-slate-400 dark:text-slate-500"
-        >
-          • {{ totalItems }} {{ itemName }}
-        </span>
+        @if (totalItems !== undefined) {
+          <span class="text-slate-400 dark:text-slate-500">
+            • {{ totalItems }} {{ itemName }}
+          </span>
+        }
       </div>
 
       <div class="flex items-center gap-1.5">

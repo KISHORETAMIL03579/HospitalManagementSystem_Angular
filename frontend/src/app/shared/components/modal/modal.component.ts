@@ -6,7 +6,7 @@ import {
   HostListener,
   ChangeDetectionStrategy,
 } from "@angular/core";
-import { CommonModule } from "@angular/common";
+
 import { IconComponent } from "@shared/components/icon/icon.component";
 
 export type ModalSize =
@@ -15,78 +15,81 @@ export type ModalSize =
 @Component({
   selector: "app-modal",
   standalone: true,
-  imports: [CommonModule, IconComponent],
+  imports: [IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div
-      *ngIf="isOpen"
-      role="dialog"
-      aria-modal="true"
-      [attr.aria-label]="title || 'Modal dialog'"
-      class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
-      (click)="onBackdropClick()"
-    >
-      <div (click)="$event.stopPropagation()" [class]="containerClasses">
-        <!-- Modal Header -->
-        <div
-          *ngIf="showHeader"
-          class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 px-6 py-4 shrink-0"
-        >
-          <div class="flex items-center gap-3 min-w-0 pr-2">
-            <div *ngIf="icon" [class]="iconWrapperClasses">
-              <app-icon [name]="icon" [size]="iconSize"></app-icon>
-            </div>
-            <div class="min-w-0">
-              <h3
-                *ngIf="title"
-                class="font-bold text-slate-900 dark:text-white text-base truncate"
-              >
-                {{ title }}
-              </h3>
-              <p
-                *ngIf="subtitle"
-                class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-2"
-              >
-                {{ subtitle }}
-              </p>
-            </div>
-          </div>
-
-          <div class="flex items-center gap-2 shrink-0">
-            <!-- Optional Header Actions Slot -->
-            <ng-content select="[header-actions]"></ng-content>
-
-            <!-- Close Button -->
-            <button
-              *ngIf="showCloseButton"
-              type="button"
-              (click)="onClose()"
-              aria-label="Close modal"
-              title="Close modal"
-              class="cf-modal-close-btn"
+    @if (isOpen) {
+      <div
+        role="dialog"
+        aria-modal="true"
+        [attr.aria-label]="title || 'Modal dialog'"
+        class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
+        (click)="onBackdropClick()"
+      >
+        <div (click)="$event.stopPropagation()" [class]="containerClasses">
+          <!-- Modal Header -->
+          @if (showHeader) {
+            <div
+              class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 px-6 py-4 shrink-0"
             >
-              <app-icon name="x" [size]="20"></app-icon>
-            </button>
+              <div class="flex items-center gap-3 min-w-0 pr-2">
+                @if (icon) {
+                  <div [class]="iconWrapperClasses">
+                    <app-icon [name]="icon" [size]="iconSize"></app-icon>
+                  </div>
+                }
+                <div class="min-w-0">
+                  @if (title) {
+                    <h3
+                      class="font-bold text-slate-900 dark:text-white text-base truncate"
+                    >
+                      {{ title }}
+                    </h3>
+                  }
+                  @if (subtitle) {
+                    <p
+                      class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-2"
+                    >
+                      {{ subtitle }}
+                    </p>
+                  }
+                </div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <!-- Optional Header Actions Slot -->
+                <ng-content select="[header-actions]"></ng-content>
+                <!-- Close Button -->
+                @if (showCloseButton) {
+                  <button
+                    type="button"
+                    (click)="onClose()"
+                    aria-label="Close modal"
+                    title="Close modal"
+                    class="cf-modal-close-btn"
+                  >
+                    <app-icon name="x" [size]="20"></app-icon>
+                  </button>
+                }
+              </div>
+            </div>
+          }
+          <!-- Custom Header Projection (if full header override is desired) -->
+          <ng-content select="[custom-header]"></ng-content>
+          <!-- Modal Body Content -->
+          <div [class]="resolvedBodyClasses">
+            <ng-content></ng-content>
           </div>
-        </div>
-
-        <!-- Custom Header Projection (if full header override is desired) -->
-        <ng-content select="[custom-header]"></ng-content>
-
-        <!-- Modal Body Content -->
-        <div [class]="resolvedBodyClasses">
-          <ng-content></ng-content>
-        </div>
-
-        <!-- Modal Footer Slot (optional) -->
-        <div
-          *ngIf="hasFooterSlot"
-          class="border-t border-slate-100 dark:border-slate-800 px-6 py-4 bg-slate-50/70 dark:bg-slate-900/60 flex items-center justify-end gap-3 shrink-0"
-        >
-          <ng-content select="[footer]"></ng-content>
+          <!-- Modal Footer Slot (optional) -->
+          @if (hasFooterSlot) {
+            <div
+              class="border-t border-slate-100 dark:border-slate-800 px-6 py-4 bg-slate-50/70 dark:bg-slate-900/60 flex items-center justify-end gap-3 shrink-0"
+            >
+              <ng-content select="[footer]"></ng-content>
+            </div>
+          }
         </div>
       </div>
-    </div>
+    }
   `,
   styles: [
     `

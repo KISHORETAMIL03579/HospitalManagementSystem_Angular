@@ -1,5 +1,5 @@
 import { Component, OnInit, inject, signal, computed } from "@angular/core";
-import { CommonModule } from "@angular/common";
+
 import { FormsModule } from "@angular/forms";
 import { AuthService } from "@core/services/auth.service";
 import {
@@ -19,7 +19,6 @@ import { IconComponent } from "@shared/components/icon/icon.component";
   selector: "app-staff-approval-page",
   standalone: true,
   imports: [
-    CommonModule,
     FormsModule,
     PageHeaderComponent,
     StatusBadgeComponent,
@@ -51,24 +50,25 @@ import { IconComponent } from "@shared/components/icon/icon.component";
       </app-page-header>
 
       <!-- Feedback Toast -->
-      <div
-        *ngIf="feedback()"
-        [class]="
-          'p-4 rounded-2xl border text-xs font-semibold flex items-center justify-between ' +
-          (feedback()?.type === 'success'
-            ? 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
-            : 'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800')
-        "
-      >
-        <span>{{ feedback()?.message }}</span>
-        <button
-          type="button"
-          (click)="feedback.set(null)"
-          class="cursor-pointer"
+      @if (feedback()) {
+        <div
+          [class]="
+            'p-4 rounded-2xl border text-xs font-semibold flex items-center justify-between ' +
+            (feedback()?.type === 'success'
+              ? 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
+              : 'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800')
+          "
         >
-          &times;
-        </button>
-      </div>
+          <span>{{ feedback()?.message }}</span>
+          <button
+            type="button"
+            (click)="feedback.set(null)"
+            class="cursor-pointer"
+          >
+            &times;
+          </button>
+        </div>
+      }
 
       <!-- Filters & Tabs Strip -->
       <div
@@ -162,334 +162,335 @@ import { IconComponent } from "@shared/components/icon/icon.component";
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-              <tr *ngIf="loading()">
-                <td
-                  colspan="5"
-                  class="py-12 text-center text-xs text-slate-400"
+              @if (loading()) {
+                <tr>
+                  <td
+                    colspan="5"
+                    class="py-12 text-center text-xs text-slate-400"
+                  >
+                    Loading staff requests...
+                  </td>
+                </tr>
+              }
+              @if (!loading() && filteredRequests().length === 0) {
+                <tr>
+                  <td colspan="5" class="py-12 text-center">
+                    <app-empty-state
+                      iconName="user-check"
+                      title="No Requests Found"
+                      description="No staff registration applications match the current tab or query."
+                    ></app-empty-state>
+                  </td>
+                </tr>
+              }
+              @for (req of filteredRequests(); track req) {
+                <tr
+                  class="hover:bg-indigo-50/50 dark:hover:bg-slate-800/80 transition-colors"
                 >
-                  Loading staff requests...
-                </td>
-              </tr>
-              <tr *ngIf="!loading() && filteredRequests().length === 0">
-                <td colspan="5" class="py-12 text-center">
-                  <app-empty-state
-                    iconName="user-check"
-                    title="No Requests Found"
-                    description="No staff registration applications match the current tab or query."
-                  ></app-empty-state>
-                </td>
-              </tr>
-              <tr
-                *ngFor="let req of filteredRequests()"
-                class="hover:bg-indigo-50/50 dark:hover:bg-slate-800/80 transition-colors"
-              >
-                <td class="py-3.5 pl-4 pr-3 truncate">
-                  <div class="font-bold text-slate-900 dark:text-white">
-                    {{ req.fullName }}
-                  </div>
-                  <div
-                    class="text-xs text-slate-500 dark:text-slate-400 truncate"
-                  >
-                    {{ req.email }}
-                  </div>
-                  <div
-                    *ngIf="req.employeeId"
-                    class="text-[10px] font-mono text-slate-400"
-                  >
-                    ID: {{ req.employeeId }}
-                  </div>
-                  <div
-                    *ngIf="req.rejectionReason"
-                    class="text-[11px] text-rose-500 dark:text-rose-400 italic truncate max-w-[200px] mt-0.5"
-                    [title]="'Rejection Reason: ' + req.rejectionReason"
-                  >
-                    Reason: {{ req.rejectionReason }}
-                  </div>
-                </td>
-                <td class="py-3.5 px-3">
-                  <span
-                    class="inline-flex items-center gap-1 font-semibold text-xs text-indigo-600 dark:text-indigo-400"
-                  >
-                    <app-icon name="user" [size]="12"></app-icon>
-                    <span>{{ req.requestedRoleName }}</span>
-                  </span>
-                </td>
-                <td
-                  class="py-3.5 px-3 text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap"
-                >
-                  <div>{{ formatDate(req.submittedAt) }}</div>
-                  <div
-                    *ngIf="req.reviewedAt"
-                    class="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5"
-                  >
-                    Reviewed: {{ formatDate(req.reviewedAt) }}
-                  </div>
-                </td>
-                <td class="py-3.5 px-3">
-                  <div class="flex flex-col gap-1 items-start">
-                    <app-status-badge
-                      type="staffApproval"
-                      [status]="req.status"
-                      size="sm"
-                    ></app-status-badge>
+                  <td class="py-3.5 pl-4 pr-3 truncate">
+                    <div class="font-bold text-slate-900 dark:text-white">
+                      {{ req.fullName }}
+                    </div>
                     <div
-                      *ngIf="showEmailBadge(req)"
-                      class="flex items-center gap-1"
+                      class="text-xs text-slate-500 dark:text-slate-400 truncate"
                     >
+                      {{ req.email }}
+                    </div>
+                    @if (req.employeeId) {
+                      <div class="text-[10px] font-mono text-slate-400">
+                        ID: {{ req.employeeId }}
+                      </div>
+                    }
+                    @if (req.rejectionReason) {
+                      <div
+                        class="text-[11px] text-rose-500 dark:text-rose-400 italic truncate max-w-[200px] mt-0.5"
+                        [title]="'Rejection Reason: ' + req.rejectionReason"
+                      >
+                        Reason: {{ req.rejectionReason }}
+                      </div>
+                    }
+                  </td>
+                  <td class="py-3.5 px-3">
+                    <span
+                      class="inline-flex items-center gap-1 font-semibold text-xs text-indigo-600 dark:text-indigo-400"
+                    >
+                      <app-icon name="user" [size]="12"></app-icon>
+                      <span>{{ req.requestedRoleName }}</span>
+                    </span>
+                  </td>
+                  <td
+                    class="py-3.5 px-3 text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap"
+                  >
+                    <div>{{ formatDate(req.submittedAt) }}</div>
+                    @if (req.reviewedAt) {
+                      <div
+                        class="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5"
+                      >
+                        Reviewed: {{ formatDate(req.reviewedAt) }}
+                      </div>
+                    }
+                  </td>
+                  <td class="py-3.5 px-3">
+                    <div class="flex flex-col gap-1 items-start">
                       <app-status-badge
-                        type="email"
-                        [status]="req.emailStatus!"
-                        [title]="getEmailTooltip(req)"
+                        type="staffApproval"
+                        [status]="req.status"
                         size="sm"
                       ></app-status-badge>
+                      @if (showEmailBadge(req)) {
+                        <div class="flex items-center gap-1">
+                          <app-status-badge
+                            type="email"
+                            [status]="req.emailStatus!"
+                            [title]="getEmailTooltip(req)"
+                            size="sm"
+                          ></app-status-badge>
+                        </div>
+                      }
                     </div>
-                  </div>
-                </td>
-                <td class="py-3.5 pr-4 pl-3 text-right whitespace-nowrap">
-                  <!-- Pending actions -->
-                  <div
-                    *ngIf="isPending(req.status)"
-                    class="flex items-center justify-end gap-1.5"
-                  >
-                    <button
-                      type="button"
-                      (click)="openApproveModal(req)"
-                      class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold shadow-2xs transition cursor-pointer flex items-center gap-1"
-                    >
-                      <app-icon name="check" [size]="12"></app-icon>
-                      <span>Approve</span>
-                    </button>
-                    <button
-                      type="button"
-                      (click)="openRejectModal(req)"
-                      class="px-2.5 py-1 bg-rose-50 text-rose-600 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-400 dark:hover:bg-rose-900/50 rounded-lg text-xs font-semibold transition cursor-pointer flex items-center gap-1"
-                    >
-                      <app-icon name="x" [size]="12"></app-icon>
-                      <span>Reject</span>
-                    </button>
-                  </div>
-
-                  <!-- Rejected actions: Re-Approve + Resend Email -->
-                  <div
-                    *ngIf="isRejected(req.status)"
-                    class="flex items-center justify-end gap-1.5"
-                  >
-                    <button
-                      type="button"
-                      (click)="openApproveModal(req)"
-                      class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold shadow-2xs transition cursor-pointer flex items-center gap-1"
-                      title="Re-approve this previously rejected application"
-                    >
-                      <app-icon name="refresh-cw" [size]="12"></app-icon>
-                      <span>Re-Approve</span>
-                    </button>
-                    <button
-                      type="button"
-                      (click)="resendEmail(req)"
-                      [disabled]="
-                        retryingEmailId() === (req.requestId || req.id)
-                      "
-                      class="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300 dark:hover:bg-indigo-900/50 rounded-lg text-xs font-semibold transition cursor-pointer flex items-center gap-1 disabled:opacity-50"
-                      title="Resend rejection notification email"
-                    >
-                      <app-icon
-                        name="mail"
-                        [size]="12"
-                        [className]="
-                          retryingEmailId() === (req.requestId || req.id)
-                            ? 'animate-spin'
-                            : ''
-                        "
-                      ></app-icon>
-                      <span>{{
-                        retryingEmailId() === (req.requestId || req.id)
-                          ? "Sending..."
-                          : "Resend Email"
-                      }}</span>
-                    </button>
-                  </div>
-
-                  <!-- Approved actions: Resend Email -->
-                  <div
-                    *ngIf="isApproved(req.status)"
-                    class="flex items-center justify-end gap-1.5"
-                  >
-                    <button
-                      type="button"
-                      (click)="resendEmail(req)"
-                      [disabled]="
-                        retryingEmailId() === (req.requestId || req.id)
-                      "
-                      class="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300 dark:hover:bg-indigo-900/50 rounded-lg text-xs font-semibold transition cursor-pointer flex items-center gap-1 disabled:opacity-50"
-                      title="Resend welcome/credentials email"
-                    >
-                      <app-icon
-                        name="mail"
-                        [size]="12"
-                        [className]="
-                          retryingEmailId() === (req.requestId || req.id)
-                            ? 'animate-spin'
-                            : ''
-                        "
-                      ></app-icon>
-                      <span>{{
-                        retryingEmailId() === (req.requestId || req.id)
-                          ? "Sending..."
-                          : "Resend Email"
-                      }}</span>
-                    </button>
-                  </div>
-                </td>
-              </tr>
+                  </td>
+                  <td class="py-3.5 pr-4 pl-3 text-right whitespace-nowrap">
+                    <!-- Pending actions -->
+                    @if (isPending(req.status)) {
+                      <div class="flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          (click)="openApproveModal(req)"
+                          class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold shadow-2xs transition cursor-pointer flex items-center gap-1"
+                        >
+                          <app-icon name="check" [size]="12"></app-icon>
+                          <span>Approve</span>
+                        </button>
+                        <button
+                          type="button"
+                          (click)="openRejectModal(req)"
+                          class="px-2.5 py-1 bg-rose-50 text-rose-600 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-400 dark:hover:bg-rose-900/50 rounded-lg text-xs font-semibold transition cursor-pointer flex items-center gap-1"
+                        >
+                          <app-icon name="x" [size]="12"></app-icon>
+                          <span>Reject</span>
+                        </button>
+                      </div>
+                    }
+                    <!-- Rejected actions: Re-Approve + Resend Email -->
+                    @if (isRejected(req.status)) {
+                      <div class="flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          (click)="openApproveModal(req)"
+                          class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold shadow-2xs transition cursor-pointer flex items-center gap-1"
+                          title="Re-approve this previously rejected application"
+                        >
+                          <app-icon name="refresh-cw" [size]="12"></app-icon>
+                          <span>Re-Approve</span>
+                        </button>
+                        <button
+                          type="button"
+                          (click)="resendEmail(req)"
+                          [disabled]="
+                            retryingEmailId() === (req.requestId || req.id)
+                          "
+                          class="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300 dark:hover:bg-indigo-900/50 rounded-lg text-xs font-semibold transition cursor-pointer flex items-center gap-1 disabled:opacity-50"
+                          title="Resend rejection notification email"
+                        >
+                          <app-icon
+                            name="mail"
+                            [size]="12"
+                            [className]="
+                              retryingEmailId() === (req.requestId || req.id)
+                                ? 'animate-spin'
+                                : ''
+                            "
+                          ></app-icon>
+                          <span>{{
+                            retryingEmailId() === (req.requestId || req.id)
+                              ? "Sending..."
+                              : "Resend Email"
+                          }}</span>
+                        </button>
+                      </div>
+                    }
+                    <!-- Approved actions: Resend Email -->
+                    @if (isApproved(req.status)) {
+                      <div class="flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          (click)="resendEmail(req)"
+                          [disabled]="
+                            retryingEmailId() === (req.requestId || req.id)
+                          "
+                          class="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300 dark:hover:bg-indigo-900/50 rounded-lg text-xs font-semibold transition cursor-pointer flex items-center gap-1 disabled:opacity-50"
+                          title="Resend welcome/credentials email"
+                        >
+                          <app-icon
+                            name="mail"
+                            [size]="12"
+                            [className]="
+                              retryingEmailId() === (req.requestId || req.id)
+                                ? 'animate-spin'
+                                : ''
+                            "
+                          ></app-icon>
+                          <span>{{
+                            retryingEmailId() === (req.requestId || req.id)
+                              ? "Sending..."
+                              : "Resend Email"
+                          }}</span>
+                        </button>
+                      </div>
+                    }
+                  </td>
+                </tr>
+              }
             </tbody>
           </table>
         </div>
       </div>
 
       <!-- APPROVE MODAL -->
-      <div
-        *ngIf="selectedRequestForApprove()"
-        class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in"
-      >
+      @if (selectedRequestForApprove()) {
         <div
-          class="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4"
+          class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in"
         >
           <div
-            class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3"
+            class="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4"
           >
-            <h3 class="font-bold text-slate-900 dark:text-white text-base">
-              {{
-                isRejected(selectedRequestForApprove()?.status)
-                  ? "Re-Approve Staff Account"
-                  : "Approve Staff Account"
-              }}
-            </h3>
-            <button
-              type="button"
-              (click)="selectedRequestForApprove.set(null)"
-              aria-label="Close modal"
-              title="Close modal"
-              class="cf-modal-close-btn"
+            <div
+              class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3"
             >
-              <app-icon name="x" [size]="20"></app-icon>
-            </button>
-          </div>
-
-          <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-            Grant system authorization to
-            <strong>{{ selectedRequestForApprove()?.fullName }}</strong> ({{
-              selectedRequestForApprove()?.email
-            }}).
-          </p>
-
-          <div>
-            <label
-              class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
+              <h3 class="font-bold text-slate-900 dark:text-white text-base">
+                {{
+                  isRejected(selectedRequestForApprove()?.status)
+                    ? "Re-Approve Staff Account"
+                    : "Approve Staff Account"
+                }}
+              </h3>
+              <button
+                type="button"
+                (click)="selectedRequestForApprove.set(null)"
+                aria-label="Close modal"
+                title="Close modal"
+                class="cf-modal-close-btn"
+              >
+                <app-icon name="x" [size]="20"></app-icon>
+              </button>
+            </div>
+            <p
+              class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed"
             >
-              Authorized System Role
-            </label>
-            <select
-              [(ngModel)]="selectedRoleId"
-              class="w-full px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+              Grant system authorization to
+              <strong>{{ selectedRequestForApprove()?.fullName }}</strong> ({{
+                selectedRequestForApprove()?.email
+              }}).
+            </p>
+            <div>
+              <label
+                class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
+              >
+                Authorized System Role
+              </label>
+              <select
+                [(ngModel)]="selectedRoleId"
+                class="w-full px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+              >
+                @for (r of roles(); track r) {
+                  <option [ngValue]="r.roleId">
+                    {{ r.name }}
+                  </option>
+                }
+              </select>
+            </div>
+            <div
+              class="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800"
             >
-              <option *ngFor="let r of roles()" [ngValue]="r.roleId">
-                {{ r.name }}
-              </option>
-            </select>
-          </div>
-
-          <div
-            class="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800"
-          >
-            <button
-              type="button"
-              (click)="selectedRequestForApprove.set(null)"
-              class="cf-btn-cancel"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              (click)="confirmApproval()"
-              class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold shadow-sm cursor-pointer"
-            >
-              {{
-                isRejected(selectedRequestForApprove()?.status)
-                  ? "Confirm Re-Approval"
-                  : "Confirm Approval"
-              }}
-            </button>
+              <button
+                type="button"
+                (click)="selectedRequestForApprove.set(null)"
+                class="cf-btn-cancel"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                (click)="confirmApproval()"
+                class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold shadow-sm cursor-pointer"
+              >
+                {{
+                  isRejected(selectedRequestForApprove()?.status)
+                    ? "Confirm Re-Approval"
+                    : "Confirm Approval"
+                }}
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+      }
 
       <!-- REJECT MODAL -->
-      <div
-        *ngIf="selectedRequestForReject()"
-        class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in"
-      >
+      @if (selectedRequestForReject()) {
         <div
-          class="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4"
+          class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in"
         >
           <div
-            class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3"
+            class="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4"
           >
-            <h3 class="font-bold text-slate-900 dark:text-white text-base">
-              Reject Staff Application
-            </h3>
-            <button
-              type="button"
-              (click)="selectedRequestForReject.set(null)"
-              aria-label="Close modal"
-              title="Close modal"
-              class="cf-modal-close-btn"
+            <div
+              class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3"
             >
-              <app-icon name="x" [size]="20"></app-icon>
-            </button>
-          </div>
-
-          <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-            Please provide a rejection reason for
-            <strong>{{ selectedRequestForReject()?.fullName }}</strong
-            >.
-          </p>
-
-          <div>
-            <label
-              class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
+              <h3 class="font-bold text-slate-900 dark:text-white text-base">
+                Reject Staff Application
+              </h3>
+              <button
+                type="button"
+                (click)="selectedRequestForReject.set(null)"
+                aria-label="Close modal"
+                title="Close modal"
+                class="cf-modal-close-btn"
+              >
+                <app-icon name="x" [size]="20"></app-icon>
+              </button>
+            </div>
+            <p
+              class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed"
             >
-              Rejection Notice
-            </label>
-            <textarea
-              rows="3"
-              required
-              placeholder="e.g. Employee ID not found in HR roster."
-              [(ngModel)]="rejectionReason"
-              class="w-full px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            ></textarea>
-          </div>
-
-          <div
-            class="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800"
-          >
-            <button
-              type="button"
-              (click)="selectedRequestForReject.set(null)"
-              class="cf-btn-cancel"
+              Please provide a rejection reason for
+              <strong>{{ selectedRequestForReject()?.fullName }}</strong>.
+            </p>
+            <div>
+              <label
+                class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
+              >
+                Rejection Notice
+              </label>
+              <textarea
+                rows="3"
+                required
+                placeholder="e.g. Employee ID not found in HR roster."
+                [(ngModel)]="rejectionReason"
+                class="w-full px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              ></textarea>
+            </div>
+            <div
+              class="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800"
             >
-              Cancel
-            </button>
-            <button
-              type="button"
-              [disabled]="!rejectionReason.trim()"
-              (click)="confirmRejection()"
-              class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-semibold shadow-sm disabled:opacity-50 cursor-pointer"
-            >
-              Reject Application
-            </button>
+              <button
+                type="button"
+                (click)="selectedRequestForReject.set(null)"
+                class="cf-btn-cancel"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                [disabled]="!rejectionReason.trim()"
+                (click)="confirmRejection()"
+                class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-semibold shadow-sm disabled:opacity-50 cursor-pointer"
+              >
+                Reject Application
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+      }
     </div>
   `,
 })

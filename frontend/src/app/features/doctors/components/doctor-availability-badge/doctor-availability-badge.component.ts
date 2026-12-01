@@ -1,11 +1,11 @@
 import { Component, Input, ChangeDetectionStrategy } from "@angular/core";
-import { CommonModule } from "@angular/common";
+
 import { IconComponent } from "@shared/components/icon/icon.component";
 
 @Component({
   selector: "app-doctor-availability-badge",
   standalone: true,
-  imports: [CommonModule, IconComponent],
+  imports: [IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="inline-flex flex-col items-start gap-1">
@@ -18,13 +18,14 @@ import { IconComponent } from "@shared/components/icon/icon.component";
         "
       >
         <span class="relative flex h-2 w-2">
-          <span
-            *ngIf="pulse"
-            [class]="
-              'animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ' +
-              dotColor
-            "
-          ></span>
+          @if (pulse) {
+            <span
+              [class]="
+                'animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ' +
+                dotColor
+              "
+            ></span>
+          }
           <span
             [class]="'relative inline-flex rounded-full h-2 w-2 ' + dotColor"
           ></span>
@@ -32,12 +33,13 @@ import { IconComponent } from "@shared/components/icon/icon.component";
         <app-icon [name]="iconName" [size]="14"></app-icon>
         <span>{{ label }}</span>
       </span>
-      <span
-        *ngIf="nextSlotText"
-        class="text-[11px] text-slate-500 dark:text-slate-400 font-medium ml-1"
-      >
-        {{ nextSlotText }}
-      </span>
+      @if (nextSlotText) {
+        <span
+          class="text-[11px] text-slate-500 dark:text-slate-400 font-medium ml-1"
+        >
+          {{ nextSlotText }}
+        </span>
+      }
     </div>
   `,
 })

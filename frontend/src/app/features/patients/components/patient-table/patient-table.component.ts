@@ -7,7 +7,6 @@ import {
   DestroyRef,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, RouterModule } from "@angular/router";
 import { PatientService } from "@core/services/patient.service";
@@ -26,7 +25,6 @@ type SortOrder = "asc" | "desc";
   selector: "app-patient-table",
   standalone: true,
   imports: [
-    CommonModule,
     FormsModule,
     RouterModule,
     IconComponent,
@@ -53,14 +51,15 @@ type SortOrder = "asc" | "desc";
             (ngModelChange)="onSearchChange()"
             class="w-full pl-10 pr-9 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
           />
-          <button
-            *ngIf="searchTerm"
-            type="button"
-            (click)="searchTerm = ''; onSearchChange()"
-            class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
-          >
-            <app-icon name="x" [size]="14"></app-icon>
-          </button>
+          @if (searchTerm) {
+            <button
+              type="button"
+              (click)="searchTerm = ''; onSearchChange()"
+              class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+            >
+              <app-icon name="x" [size]="14"></app-icon>
+            </button>
+          }
         </div>
 
         <div
@@ -87,13 +86,14 @@ type SortOrder = "asc" | "desc";
                 >
                   <div class="flex items-center gap-1.5">
                     <span>MRN</span>
-                    <app-icon
-                      *ngIf="sortField() === 'medicalRecordNumber'"
-                      [name]="
-                        sortOrder() === 'asc' ? 'chevron-up' : 'chevron-down'
-                      "
-                      [size]="12"
-                    ></app-icon>
+                    @if (sortField() === "medicalRecordNumber") {
+                      <app-icon
+                        [name]="
+                          sortOrder() === 'asc' ? 'chevron-up' : 'chevron-down'
+                        "
+                        [size]="12"
+                      ></app-icon>
+                    }
                   </div>
                 </th>
                 <th
@@ -102,13 +102,14 @@ type SortOrder = "asc" | "desc";
                 >
                   <div class="flex items-center gap-1.5">
                     <span>Patient Name</span>
-                    <app-icon
-                      *ngIf="sortField() === 'fullName'"
-                      [name]="
-                        sortOrder() === 'asc' ? 'chevron-up' : 'chevron-down'
-                      "
-                      [size]="12"
-                    ></app-icon>
+                    @if (sortField() === "fullName") {
+                      <app-icon
+                        [name]="
+                          sortOrder() === 'asc' ? 'chevron-up' : 'chevron-down'
+                        "
+                        [size]="12"
+                      ></app-icon>
+                    }
                   </div>
                 </th>
                 <th
@@ -117,13 +118,14 @@ type SortOrder = "asc" | "desc";
                 >
                   <div class="flex items-center gap-1.5">
                     <span>Gender</span>
-                    <app-icon
-                      *ngIf="sortField() === 'gender'"
-                      [name]="
-                        sortOrder() === 'asc' ? 'chevron-up' : 'chevron-down'
-                      "
-                      [size]="12"
-                    ></app-icon>
+                    @if (sortField() === "gender") {
+                      <app-icon
+                        [name]="
+                          sortOrder() === 'asc' ? 'chevron-up' : 'chevron-down'
+                        "
+                        [size]="12"
+                      ></app-icon>
+                    }
                   </div>
                 </th>
                 <th
@@ -132,13 +134,14 @@ type SortOrder = "asc" | "desc";
                 >
                   <div class="flex items-center gap-1.5">
                     <span>Age / DOB</span>
-                    <app-icon
-                      *ngIf="sortField() === 'dateOfBirth'"
-                      [name]="
-                        sortOrder() === 'asc' ? 'chevron-up' : 'chevron-down'
-                      "
-                      [size]="12"
-                    ></app-icon>
+                    @if (sortField() === "dateOfBirth") {
+                      <app-icon
+                        [name]="
+                          sortOrder() === 'asc' ? 'chevron-up' : 'chevron-down'
+                        "
+                        [size]="12"
+                      ></app-icon>
+                    }
                   </div>
                 </th>
                 <th class="w-[14%] py-3 px-3">Contact</th>
@@ -146,77 +149,87 @@ type SortOrder = "asc" | "desc";
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-              <tr *ngIf="isLoading()">
-                <td
-                  colspan="6"
-                  class="py-12 text-center text-sm text-slate-400"
-                >
-                  Loading patient records...
-                </td>
-              </tr>
-              <tr *ngIf="!isLoading() && paginatedPatients().length === 0">
-                <td colspan="6" class="py-12 text-center">
-                  <app-empty-state
-                    iconName="users"
-                    title="No Patients Found"
-                    description="No patient records match your current search query."
-                  ></app-empty-state>
-                </td>
-              </tr>
-              <tr
-                *ngFor="let p of paginatedPatients(); trackBy: trackByPatientId"
-                (click)="openPatientDetails(p)"
-                class="hover:bg-blue-50/60 dark:hover:bg-slate-800/80 transition-colors cursor-pointer group"
-              >
-                <td
-                  class="py-3.5 pl-4 pr-3 font-mono text-xs font-semibold text-blue-600 dark:text-blue-400 group-hover:underline truncate"
-                >
-                  {{ p.medicalRecordNumber }}
-                </td>
-                <td class="py-3.5 px-3 truncate">
-                  <div
-                    class="font-semibold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400"
+              @if (isLoading()) {
+                <tr>
+                  <td
+                    colspan="6"
+                    class="py-12 text-center text-sm text-slate-400"
                   >
-                    {{ p.fullName }}
-                  </div>
-                  <div
-                    class="text-xs text-slate-500 dark:text-slate-400 truncate"
-                  >
-                    {{ p.email || "No email" }}
-                  </div>
-                </td>
-                <td class="py-3.5 px-3 whitespace-nowrap">
-                  <span [ngClass]="getGenderClass(p.gender)">
-                    {{ getGenderLabel(p.gender) }}
-                  </span>
-                </td>
-                <td class="py-3.5 px-3 whitespace-nowrap text-xs">
-                  <div class="font-semibold text-slate-800 dark:text-slate-200">
-                    {{ getAge(p.dateOfBirth) }} yrs
-                  </div>
-                  <div class="text-slate-400">
-                    {{ formatDob(p.dateOfBirth) }}
-                  </div>
-                </td>
-                <td
-                  class="py-3.5 px-3 text-xs text-slate-600 dark:text-slate-300 truncate"
+                    Loading patient records...
+                  </td>
+                </tr>
+              }
+              @if (!isLoading() && paginatedPatients().length === 0) {
+                <tr>
+                  <td colspan="6" class="py-12 text-center">
+                    <app-empty-state
+                      iconName="users"
+                      title="No Patients Found"
+                      description="No patient records match your current search query."
+                    ></app-empty-state>
+                  </td>
+                </tr>
+              }
+              @for (
+                p of paginatedPatients();
+                track trackByPatientId($index, p)
+              ) {
+                <tr
+                  (click)="openPatientDetails(p)"
+                  class="hover:bg-blue-50/60 dark:hover:bg-slate-800/80 transition-colors cursor-pointer group"
                 >
-                  {{ p.phone || "N/A" }}
-                </td>
-                <td
-                  class="py-3.5 pr-4 pl-3 text-right whitespace-nowrap"
-                  (click)="$event.stopPropagation()"
-                >
-                  <button
-                    type="button"
-                    (click)="openBookingForPatient(p)"
-                    title="Book Appointment"
-                    class="p-1.5 rounded-lg text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-800 transition cursor-pointer"
+                  <td
+                    class="py-3.5 pl-4 pr-3 font-mono text-xs font-semibold text-blue-600 dark:text-blue-400 group-hover:underline truncate"
                   >
-                    <app-icon name="calendar" [size]="16"></app-icon>
-                  </button>
-                </td>
-              </tr>
+                    {{ p.medicalRecordNumber }}
+                  </td>
+                  <td class="py-3.5 px-3 truncate">
+                    <div
+                      class="font-semibold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400"
+                    >
+                      {{ p.fullName }}
+                    </div>
+                    <div
+                      class="text-xs text-slate-500 dark:text-slate-400 truncate"
+                    >
+                      {{ p.email || "No email" }}
+                    </div>
+                  </td>
+                  <td class="py-3.5 px-3 whitespace-nowrap">
+                    <span [class]="getGenderClass(p.gender)">
+                      {{ getGenderLabel(p.gender) }}
+                    </span>
+                  </td>
+                  <td class="py-3.5 px-3 whitespace-nowrap text-xs">
+                    <div
+                      class="font-semibold text-slate-800 dark:text-slate-200"
+                    >
+                      {{ getAge(p.dateOfBirth) }} yrs
+                    </div>
+                    <div class="text-slate-400">
+                      {{ formatDob(p.dateOfBirth) }}
+                    </div>
+                  </td>
+                  <td
+                    class="py-3.5 px-3 text-xs text-slate-600 dark:text-slate-300 truncate"
+                  >
+                    {{ p.phone || "N/A" }}
+                  </td>
+                  <td
+                    class="py-3.5 pr-4 pl-3 text-right whitespace-nowrap"
+                    (click)="$event.stopPropagation()"
+                  >
+                    <button
+                      type="button"
+                      (click)="openBookingForPatient(p)"
+                      title="Book Appointment"
+                      class="p-1.5 rounded-lg text-indigo-600 hover:bg-indigo-50 dark:hover:bg-slate-800 transition cursor-pointer"
+                    >
+                      <app-icon name="calendar" [size]="16"></app-icon>
+                    </button>
+                  </td>
+                </tr>
+              }
             </tbody>
           </table>
         </div>
@@ -232,131 +245,135 @@ type SortOrder = "asc" | "desc";
       </div>
 
       <!-- Patient Details Drawer / Modal -->
-      <div
-        *ngIf="selectedPatient()"
-        class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in"
-      >
+      @if (selectedPatient()) {
         <div
-          class="bg-white dark:bg-slate-900 rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-5 overflow-hidden"
+          class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in"
         >
           <div
-            class="flex items-start justify-between border-b border-slate-100 dark:border-slate-800 pb-4"
+            class="bg-white dark:bg-slate-900 rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-5 overflow-hidden"
           >
-            <div class="flex items-center gap-3">
-              <div
-                class="w-12 h-12 rounded-2xl bg-blue-100 dark:bg-blue-950/80 text-blue-600 dark:text-blue-400 font-bold text-lg flex items-center justify-center"
-              >
-                {{ selectedPatient()?.firstName?.[0]
-                }}{{ selectedPatient()?.lastName?.[0] }}
-              </div>
-              <div>
-                <h3 class="font-bold text-slate-900 dark:text-white text-lg">
-                  {{ selectedPatient()?.fullName }}
-                </h3>
-                <span
-                  class="font-mono text-xs text-blue-600 dark:text-blue-400 font-semibold"
+            <div
+              class="flex items-start justify-between border-b border-slate-100 dark:border-slate-800 pb-4"
+            >
+              <div class="flex items-center gap-3">
+                <div
+                  class="w-12 h-12 rounded-2xl bg-blue-100 dark:bg-blue-950/80 text-blue-600 dark:text-blue-400 font-bold text-lg flex items-center justify-center"
                 >
-                  MRN: {{ selectedPatient()?.medicalRecordNumber }}
+                  {{ selectedPatient()?.firstName?.[0]
+                  }}{{ selectedPatient()?.lastName?.[0] }}
+                </div>
+                <div>
+                  <h3 class="font-bold text-slate-900 dark:text-white text-lg">
+                    {{ selectedPatient()?.fullName }}
+                  </h3>
+                  <span
+                    class="font-mono text-xs text-blue-600 dark:text-blue-400 font-semibold"
+                  >
+                    MRN: {{ selectedPatient()?.medicalRecordNumber }}
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                (click)="selectedPatient.set(null)"
+                aria-label="Close modal"
+                title="Close modal"
+                class="cf-modal-close-btn"
+              >
+                <app-icon name="x" [size]="20"></app-icon>
+              </button>
+            </div>
+            <div class="grid grid-cols-2 gap-4 text-xs">
+              <div>
+                <span class="text-slate-400 block mb-0.5">Date of Birth</span>
+                <span class="font-semibold text-slate-800 dark:text-slate-200">
+                  {{ formatDob(selectedPatient()?.dateOfBirth) }} ({{
+                    getAge(selectedPatient()?.dateOfBirth)
+                  }}
+                  yrs)
                 </span>
               </div>
-            </div>
-            <button
-              type="button"
-              (click)="selectedPatient.set(null)"
-              aria-label="Close modal"
-              title="Close modal"
-              class="cf-modal-close-btn"
-            >
-              <app-icon name="x" [size]="20"></app-icon>
-            </button>
-          </div>
-
-          <div class="grid grid-cols-2 gap-4 text-xs">
-            <div>
-              <span class="text-slate-400 block mb-0.5">Date of Birth</span>
-              <span class="font-semibold text-slate-800 dark:text-slate-200">
-                {{ formatDob(selectedPatient()?.dateOfBirth) }} ({{
-                  getAge(selectedPatient()?.dateOfBirth)
-                }}
-                yrs)
-              </span>
-            </div>
-            <div>
-              <span class="text-slate-400 block mb-0.5">Gender</span>
-              <span class="font-semibold text-slate-800 dark:text-slate-200">
-                {{ getGenderLabel(selectedPatient()?.gender) }}
-              </span>
-            </div>
-            <div>
-              <span class="text-slate-400 block mb-0.5">Blood Group</span>
-              <span class="font-semibold text-slate-800 dark:text-slate-200">
-                {{ selectedPatient()?.bloodGroup || "Not specified" }}
-              </span>
-            </div>
-            <div>
-              <span class="text-slate-400 block mb-0.5">Phone Number</span>
-              <span class="font-semibold text-slate-800 dark:text-slate-200">
-                {{ selectedPatient()?.phone || "N/A" }}
-              </span>
-            </div>
-            <div class="col-span-2">
-              <span class="text-slate-400 block mb-0.5">Email</span>
-              <span class="font-semibold text-slate-800 dark:text-slate-200">
-                {{ selectedPatient()?.email || "N/A" }}
-              </span>
-            </div>
-            <div class="col-span-2">
-              <span class="text-slate-400 block mb-0.5"
-                >Residential Address</span
+              <div>
+                <span class="text-slate-400 block mb-0.5">Gender</span>
+                <span class="font-semibold text-slate-800 dark:text-slate-200">
+                  {{ getGenderLabel(selectedPatient()?.gender) }}
+                </span>
+              </div>
+              <div>
+                <span class="text-slate-400 block mb-0.5">Blood Group</span>
+                <span class="font-semibold text-slate-800 dark:text-slate-200">
+                  {{ selectedPatient()?.bloodGroup || "Not specified" }}
+                </span>
+              </div>
+              <div>
+                <span class="text-slate-400 block mb-0.5">Phone Number</span>
+                <span class="font-semibold text-slate-800 dark:text-slate-200">
+                  {{ selectedPatient()?.phone || "N/A" }}
+                </span>
+              </div>
+              <div class="col-span-2">
+                <span class="text-slate-400 block mb-0.5">Email</span>
+                <span class="font-semibold text-slate-800 dark:text-slate-200">
+                  {{ selectedPatient()?.email || "N/A" }}
+                </span>
+              </div>
+              <div class="col-span-2">
+                <span class="text-slate-400 block mb-0.5"
+                  >Residential Address</span
+                >
+                <span class="font-semibold text-slate-800 dark:text-slate-200">
+                  {{ selectedPatient()?.address || "No address registered" }}
+                </span>
+              </div>
+              <div
+                class="col-span-2 pt-2 border-t border-slate-100 dark:border-slate-800"
               >
-              <span class="font-semibold text-slate-800 dark:text-slate-200">
-                {{ selectedPatient()?.address || "No address registered" }}
-              </span>
+                <span class="text-slate-400 block mb-0.5"
+                  >Emergency Contact</span
+                >
+                <span class="font-semibold text-slate-800 dark:text-slate-200">
+                  {{ selectedPatient()?.emergencyContactName || "N/A" }} ({{
+                    selectedPatient()?.emergencyContactPhone || "N/A"
+                  }})
+                </span>
+              </div>
+              @if (selectedPatient()?.medicalHistory) {
+                <div
+                  class="col-span-2 pt-2 border-t border-slate-100 dark:border-slate-800"
+                >
+                  <span class="text-slate-400 block mb-0.5"
+                    >Clinical History</span
+                  >
+                  <p
+                    class="text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap"
+                  >
+                    {{ selectedPatient()?.medicalHistory }}
+                  </p>
+                </div>
+              }
             </div>
             <div
-              class="col-span-2 pt-2 border-t border-slate-100 dark:border-slate-800"
+              class="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800"
             >
-              <span class="text-slate-400 block mb-0.5">Emergency Contact</span>
-              <span class="font-semibold text-slate-800 dark:text-slate-200">
-                {{ selectedPatient()?.emergencyContactName || "N/A" }} ({{
-                  selectedPatient()?.emergencyContactPhone || "N/A"
-                }})
-              </span>
-            </div>
-            <div
-              *ngIf="selectedPatient()?.medicalHistory"
-              class="col-span-2 pt-2 border-t border-slate-100 dark:border-slate-800"
-            >
-              <span class="text-slate-400 block mb-0.5">Clinical History</span>
-              <p
-                class="text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap"
+              <button
+                type="button"
+                (click)="openBookingForPatient(selectedPatient()!)"
+                class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer shadow-sm"
               >
-                {{ selectedPatient()?.medicalHistory }}
-              </p>
+                <app-icon name="calendar" [size]="14"></app-icon>
+                <span>Book Appointment</span>
+              </button>
+              <button
+                type="button"
+                (click)="selectedPatient.set(null)"
+                class="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                Close
+              </button>
             </div>
-          </div>
-
-          <div
-            class="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800"
-          >
-            <button
-              type="button"
-              (click)="openBookingForPatient(selectedPatient()!)"
-              class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer shadow-sm"
-            >
-              <app-icon name="calendar" [size]="14"></app-icon>
-              <span>Book Appointment</span>
-            </button>
-            <button
-              type="button"
-              (click)="selectedPatient.set(null)"
-              class="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-            >
-              Close
-            </button>
           </div>
         </div>
-      </div>
+      }
 
       <!-- Booking Modal for selected patient -->
       <app-booking-modal
