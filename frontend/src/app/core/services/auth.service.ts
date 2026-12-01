@@ -131,14 +131,6 @@ export class AuthService {
     return this.hydrationPromise;
   }
 
-  ensureCsrfToken(): Observable<void> {
-    return this.http
-      .get<{ csrfToken: string }>(`${this.baseUrl}/auth/csrf-token`, {
-        withCredentials: true,
-      })
-      .pipe(map(() => void 0));
-  }
-
   clearSession(): void {
     this.purgeLegacyAuthStorage();
     if (typeof localStorage !== "undefined") {
@@ -197,24 +189,6 @@ export class AuthService {
     return true;
   }
 
-  refreshCurrentUser(): void {
-    this.getCurrentUser().subscribe({
-      next: (user) => {
-        const userRecord = user as UserDto & { isActive?: boolean };
-        if (userRecord?.isActive === false) {
-          this.clearSession();
-          return;
-        }
-        this.currentUser.set(user);
-      },
-      error: (err) => {
-        if (err?.status === 401) {
-          this.clearSession();
-        }
-      },
-    });
-  }
-
   login(credentials: LoginRequest): Observable<AuthResponse> {
     this.isLoading.set(true);
     return this.http
@@ -245,12 +219,6 @@ export class AuthService {
           this.setSession(res);
         }),
       );
-  }
-
-  getCurrentUser(): Observable<UserDto> {
-    return this.http.get<UserDto>(`${this.baseUrl}/auth/me`, {
-      withCredentials: true,
-    });
   }
 
   private roles$?: Observable<RoleDto[]>;
@@ -352,7 +320,7 @@ export class AuthService {
   }
 
   // --- Admin User Management Endpoints ---
-  getAllAdminUsers(params?: {
+  getAdminUsers(params?: {
     search?: string;
     roleId?: number;
     isActive?: boolean;
@@ -398,37 +366,18 @@ export class AuthService {
     );
   }
 
-  updateAdminUserRole(id: number, roleId: number): Observable<AdminUserDto> {
+  changeUserRole(userId: number, roleId: number): Observable<AdminUserDto> {
     return this.http.put<AdminUserDto>(
-      `${this.baseUrl}/admin/users/${id}/role`,
+      `${this.baseUrl}/admin/users/${userId}/role`,
       { roleId },
     );
   }
 
-  changeUserRole(userId: number, roleId: number): Observable<AdminUserDto> {
-    return this.updateAdminUserRole(userId, roleId);
-  }
-
-  toggleAdminUserStatus(
-    id: number,
-    isActive: boolean,
-  ): Observable<AdminUserDto> {
+  toggleUserStatus(id: number, isActive: boolean): Observable<AdminUserDto> {
     return this.http.patch<AdminUserDto>(
       `${this.baseUrl}/admin/users/${id}/status`,
       { isActive },
     );
-  }
-
-  toggleUserStatus(id: number, isActive: boolean): Observable<AdminUserDto> {
-    return this.toggleAdminUserStatus(id, isActive);
-  }
-
-  getAdminUsers(params?: {
-    search?: string;
-    roleId?: number;
-    isActive?: boolean;
-  }): Observable<AdminUserDto[]> {
-    return this.getAllAdminUsers(params);
   }
 
   deleteAdminUser(id: number): Observable<{ message: string }> {
