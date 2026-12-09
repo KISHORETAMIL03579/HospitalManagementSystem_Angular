@@ -36,7 +36,7 @@ $env:Path = "C:\Program Files\nodejs;$env:Path"
 cd d:\Projects\HospitalManagementSystem\frontend
 npm run dev
 ```
-*Access UI at: `http://localhost:5173`*
+*Access UI at: `https://localhost:5173`*
 
 ### 3. Production Build
 ```powershell
@@ -62,8 +62,8 @@ Path: `d:\Projects\HospitalManagementSystem\backend`
 cd d:\Projects\HospitalManagementSystem\backend
 dotnet run --project HospitalManagement.Api\HospitalManagement.Api.csproj
 ```
-*Access API at: `http://localhost:5000`*
-*Access Swagger UI at: `http://localhost:5000/swagger`*
+*Access API at: `https://localhost:7000`*
+*Access Swagger UI at: `https://localhost:7000/swagger`*
 
 ### 2. Build Solution
 ```powershell

@@ -85,7 +85,7 @@ var allowedOrigins = configuredCorsOrigins
 
 if (allowedOrigins.Length == 0 && builder.Environment.IsDevelopment())
 {
-    allowedOrigins = ["http://localhost:5173", "https://localhost:5173", "http://localhost:4200", "https://localhost:4200"];
+    allowedOrigins = ["https://localhost:5173", "https://localhost:4200"];
 }
 
 builder.Services.Configure<CookieSettings>(options =>

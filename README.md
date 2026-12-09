@@ -41,7 +41,7 @@ flowchart TD
     end
 
     subgraph Gateway ["Network & Proxy Layer"]
-        DevProxy["Angular Dev Server Proxy\n(/api/v1 ➜ http://localhost:5000)"]
+        DevProxy["Angular Dev Server Proxy\n(/api/v1 ➜ https://localhost:7000)"]
     end
 
     subgraph Backend ["Server Layer — ASP.NET Core 10 (Clean Architecture)"]
@@ -256,7 +256,7 @@ The frontend provides a **single, centralized configuration point** for backend 
 └─────────────────────────────────┘
 ```
 
-- **Local Development**: `environment.apiBaseUrl` (`/api/v1`) is proxied to `http://localhost:5000` via `proxy.conf.json`.
+- **Local Development**: `environment.apiBaseUrl` (`/api/v1`) is proxied to `https://localhost:7000` via `proxy.conf.json`.
 - **Production / Staging**: Change `apiBaseUrl` in `src/environments/environment.prod.ts` or directly in `app.config.ts` without modifying any service or component.
 
 ---
@@ -357,7 +357,7 @@ HospitalManagementSystem_Angular/
 │   │   └── index.html                      # HTML root template
 │   │
 │   ├── angular.json                        # Angular CLI build & serve configurations
-│   ├── proxy.conf.json                     # Dev proxy configuration (/api ➜ localhost:5000)
+│   ├── proxy.conf.json                     # HTTPS dev proxy configuration (/api ➜ localhost:7000)
 │   ├── package.json                        # Frontend dependencies & scripts
 │   └── tsconfig.json                       # TypeScript compiler options & path aliases
 │
@@ -396,7 +396,7 @@ $env:DatabaseProvider = "PostgreSql"
 $env:ConnectionStrings__PostgreSqlConnection = "Host=localhost;Port=5432;Database=HMS;Username=postgres;Password=<your-password>"
 dotnet ef database update --project backend/HospitalManagement.PostgreSqlMigrations --startup-project backend/HospitalManagement.Api
 
-# Start ASP.NET Core API (Runs at http://localhost:5000)
+# Start ASP.NET Core API (Runs at https://localhost:7000)
 $env:DatabaseProvider = "Auto"
 npm run start:backend
 ```
@@ -408,7 +408,7 @@ The API probes PostgreSQL first and falls back to SQL Server when PostgreSQL is 
 # Install frontend dependencies
 npm --prefix frontend install
 
-# Start Angular development server (Runs at http://localhost:5173 with proxy)
+# Start Angular development server (Runs at https://localhost:5173 with proxy)
 npm run dev
 ```
 
@@ -438,8 +438,8 @@ Run from repository root:
 
 | Command | Action |
 | :--- | :--- |
-| `npm run dev` | Starts the Angular 21 development server at `http://localhost:5173` |
-| `npm run start:backend` | Starts the ASP.NET Core API server at `http://localhost:5000` |
+| `npm run dev` | Starts the Angular 21 development server at `https://localhost:5173` |
+| `npm run start:backend` | Starts the ASP.NET Core API server at `https://localhost:7000` |
 | `npm run dev:full` | Concurrently launches Angular frontend and .NET backend |
 | `npm run build` | Compiles the Angular frontend production bundle into `frontend/dist/` |
 | `npm run build:backend` | Builds the .NET solution |

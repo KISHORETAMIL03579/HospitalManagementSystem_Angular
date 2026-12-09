@@ -17,11 +17,11 @@ cd frontend
 # Install dependencies
 npm install
 
-# Start development server with proxy (Runs at http://localhost:5173)
+# Start HTTPS development server with proxy (Runs at https://localhost:5173)
 npm run dev
 ```
 
-The frontend uses `proxy.conf.json` to proxy API calls (`/api/v1`) to the backend at `http://localhost:5000`.
+The frontend uses `proxy.conf.json` to proxy API calls (`/api/v1`) to the backend at `https://localhost:7000`.
 
 ---
 
@@ -29,7 +29,7 @@ The frontend uses `proxy.conf.json` to proxy API calls (`/api/v1`) to the backen
 
 | Script | Command | Purpose |
 | :--- | :--- | :--- |
-| `npm run dev` | `ng serve --port 5173` | Starts the Angular development server |
+| `npm run dev` | `ng serve --port 5173 --ssl` | Starts the Angular HTTPS development server |
 | `npm run build` | `ng build` | Compiles production bundle to `dist/frontend` |
 | `npm run watch` | `ng build --watch --configuration development` | Incremental dev compilation |
 | `npm run lint` | `oxlint` | Runs fast Oxlint diagnostics (0 warnings target) |

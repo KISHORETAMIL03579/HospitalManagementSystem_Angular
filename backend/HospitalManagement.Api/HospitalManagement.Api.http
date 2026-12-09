@@ -1,4 +1,4 @@
-@HospitalManagement.Api_HostAddress = http://localhost:5000
+@HospitalManagement.Api_HostAddress = https://localhost:7000
 
 ### Swagger Specification
 GET {{HospitalManagement.Api_HostAddress}}/swagger/v1/swagger.json
