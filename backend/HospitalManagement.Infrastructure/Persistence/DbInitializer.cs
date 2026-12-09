@@ -13,21 +13,23 @@ public static class DbInitializer
         HospitalDbContext context,
         IPasswordHasher passwordHasher,
         ILogger logger,
-        bool isDevelopment = false)
+        bool isDevelopment = false,
+        bool resetExistingData = false)
     {
-        var envName = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT");
-        if (!isDevelopment || !string.Equals(envName, "Development", StringComparison.OrdinalIgnoreCase))
+        if (!isDevelopment)
         {
             throw new InvalidOperationException(
                 "DbInitializer.SeedAsync performs destructive seeding and is strictly restricted to Development environments.");
         }
 
-        logger.LogInformation("Checking database schema and preparing clean seed data...");
+        logger.LogInformation("Checking database schema and preparing development seed data...");
 
-        // Ensure newly added schema columns exist in existing database tables
-        try
+        // Legacy SQL Server schema alignment is superseded by EF migrations.
+        if (resetExistingData && context.Database.IsSqlServer())
         {
-            await context.Database.ExecuteSqlRawAsync(@"
+            try
+            {
+                await context.Database.ExecuteSqlRawAsync(@"
                 IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('Users') AND name = 'TimeFormat')
                     ALTER TABLE Users ADD TimeFormat INT NOT NULL DEFAULT 12;
                 IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('Users') AND name = 'TimeZone')
@@ -163,58 +165,99 @@ public static class DbInitializer
                     CREATE INDEX IX_AuditLogs_EntityName ON AuditLogs(EntityName);
                     CREATE INDEX IX_AuditLogs_CorrelationId ON AuditLogs(CorrelationId);
                 END
-            ");
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex, "Schema alignment check encountered non-critical error.");
+                ");
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Schema alignment check encountered non-critical error.");
+            }
         }
 
         // Clean purge of existing database data when re-seeding a non-empty development database
         if (await context.Roles.AnyAsync() || await context.Users.AnyAsync())
         {
-            try
+            if (!resetExistingData)
             {
-                logger.LogInformation("Purging existing database records across all tables...");
-                await context.Database.ExecuteSqlRawAsync(@"
-                DELETE FROM EmailLogs;
-                DELETE FROM StaffRegistrationRequests;
-                DELETE FROM Appointments;
-                DELETE FROM DoctorScheduleExceptions;
-                DELETE FROM DoctorSchedules;
-                DELETE FROM Doctors;
-                DELETE FROM Patients;
-                DELETE FROM AuditLogs;
-                DELETE FROM PasswordResetTokens;
-                DELETE FROM InvitationCodes;
-                DELETE FROM RolePermissions;
-                DELETE FROM Users;
-                DELETE FROM Departments;
-                DELETE FROM Permissions;
-                UPDATE Roles SET ParentRoleId = NULL;
-                DELETE FROM Roles;
+                logger.LogInformation(
+                    "Development seeding was skipped because the database already contains roles or users. Set Database:ResetDevelopmentData=true to reset it.");
+                return;
+            }
 
-                DBCC CHECKIDENT ('EmailLogs', RESEED, 0);
-                DBCC CHECKIDENT ('StaffRegistrationRequests', RESEED, 0);
-                DBCC CHECKIDENT ('Appointments', RESEED, 0);
-                DBCC CHECKIDENT ('DoctorScheduleExceptions', RESEED, 0);
-                DBCC CHECKIDENT ('DoctorSchedules', RESEED, 0);
-                DBCC CHECKIDENT ('Doctors', RESEED, 0);
-                DBCC CHECKIDENT ('Patients', RESEED, 0);
-                DBCC CHECKIDENT ('AuditLogs', RESEED, 0);
-                DBCC CHECKIDENT ('PasswordResetTokens', RESEED, 0);
-                DBCC CHECKIDENT ('InvitationCodes', RESEED, 0);
-                DBCC CHECKIDENT ('Users', RESEED, 0);
-                DBCC CHECKIDENT ('Departments', RESEED, 0);
-                DBCC CHECKIDENT ('Permissions', RESEED, 0);
-                DBCC CHECKIDENT ('Roles', RESEED, 0);
-            ");
-                logger.LogInformation("All existing tables cleared and identity counters reseeded.");
-            }
-            catch (Exception ex)
+            logger.LogInformation("Purging existing database records across all tables...");
+            if (context.Database.IsNpgsql())
             {
-                logger.LogWarning(ex, "Database table purge completed with warnings.");
+                await context.Database.ExecuteSqlRawAsync("""
+                    TRUNCATE TABLE
+                        "EmailLogs",
+                        "StaffRegistrationRequests",
+                        "Appointments",
+                        "DoctorScheduleExceptions",
+                        "DoctorSchedules",
+                        "Doctors",
+                        "Patients",
+                        "AuditLogs",
+                        "PasswordResetTokens",
+                        "InvitationCodes",
+                        "RolePermissions",
+                        "RevokedAccessTokens",
+                        "RotatedRefreshTokens",
+                        "UserSessions",
+                        "Users",
+                        "Departments",
+                        "Permissions",
+                        "Roles"
+                    RESTART IDENTITY CASCADE;
+                    """);
             }
+            else if (context.Database.IsSqlServer())
+            {
+                await context.Database.ExecuteSqlRawAsync("""
+                    DELETE FROM EmailLogs;
+                    DELETE FROM StaffRegistrationRequests;
+                    DELETE FROM Appointments;
+                    DELETE FROM DoctorScheduleExceptions;
+                    DELETE FROM DoctorSchedules;
+                    DELETE FROM Doctors;
+                    DELETE FROM Patients;
+                    DELETE FROM AuditLogs;
+                    DELETE FROM PasswordResetTokens;
+                    DELETE FROM InvitationCodes;
+                    DELETE FROM RolePermissions;
+                    DELETE FROM RevokedAccessTokens;
+                    DELETE FROM RotatedRefreshTokens;
+                    DELETE FROM UserSessions;
+                    DELETE FROM Users;
+                    DELETE FROM Departments;
+                    DELETE FROM Permissions;
+                    UPDATE Roles SET ParentRoleId = NULL;
+                    DELETE FROM Roles;
+
+                    DBCC CHECKIDENT ('EmailLogs', RESEED, 0);
+                    DBCC CHECKIDENT ('StaffRegistrationRequests', RESEED, 0);
+                    DBCC CHECKIDENT ('Appointments', RESEED, 0);
+                    DBCC CHECKIDENT ('DoctorScheduleExceptions', RESEED, 0);
+                    DBCC CHECKIDENT ('DoctorSchedules', RESEED, 0);
+                    DBCC CHECKIDENT ('Doctors', RESEED, 0);
+                    DBCC CHECKIDENT ('Patients', RESEED, 0);
+                    DBCC CHECKIDENT ('AuditLogs', RESEED, 0);
+                    DBCC CHECKIDENT ('PasswordResetTokens', RESEED, 0);
+                    DBCC CHECKIDENT ('InvitationCodes', RESEED, 0);
+                    DBCC CHECKIDENT ('RevokedAccessTokens', RESEED, 0);
+                    DBCC CHECKIDENT ('RotatedRefreshTokens', RESEED, 0);
+                    DBCC CHECKIDENT ('UserSessions', RESEED, 0);
+                    DBCC CHECKIDENT ('Users', RESEED, 0);
+                    DBCC CHECKIDENT ('Departments', RESEED, 0);
+                    DBCC CHECKIDENT ('Permissions', RESEED, 0);
+                    DBCC CHECKIDENT ('Roles', RESEED, 0);
+                    """);
+            }
+            else
+            {
+                throw new NotSupportedException(
+                    $"Development database seeding does not support provider '{context.Database.ProviderName}'.");
+            }
+
+            logger.LogInformation("All existing tables cleared and identity counters reseeded.");
         }
 
         // 1. Seed Dynamic Roles

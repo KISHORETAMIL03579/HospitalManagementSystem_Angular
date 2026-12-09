@@ -1,3 +1,4 @@
+using HospitalManagement.Domain.Common;
 using HospitalManagement.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -32,5 +33,59 @@ public class HospitalDbContext : DbContext
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(HospitalDbContext).Assembly);
+
+        var userRowVersion = modelBuilder.Entity<User>().Property(user => user.RowVersion);
+        var patientRowVersion = modelBuilder.Entity<Patient>().Property(patient => patient.RowVersion);
+        if (Database.IsNpgsql())
+        {
+            userRowVersion.IsConcurrencyToken().ValueGeneratedNever();
+            patientRowVersion.IsConcurrencyToken().ValueGeneratedNever();
+        }
+        else
+        {
+            userRowVersion.IsRowVersion();
+            patientRowVersion.IsRowVersion();
+        }
+    }
+
+    public override int SaveChanges() => SaveChanges(acceptAllChangesOnSuccess: true);
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        SetPostgreSqlRowVersions();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) =>
+        SaveChangesAsync(acceptAllChangesOnSuccess: true, cancellationToken);
+
+    public override Task<int> SaveChangesAsync(
+        bool acceptAllChangesOnSuccess,
+        CancellationToken cancellationToken = default)
+    {
+        SetPostgreSqlRowVersions();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    private void SetPostgreSqlRowVersions()
+    {
+        if (!Database.IsNpgsql())
+        {
+            return;
+        }
+
+        foreach (var entry in ChangeTracker.Entries())
+        {
+            if (entry.State is not (EntityState.Added or EntityState.Modified))
+            {
+                continue;
+            }
+
+            var property = entry.Metadata.FindProperty(nameof(BaseEntity.RowVersion));
+            if (property?.IsConcurrencyToken == true)
+            {
+                entry.Property(property.Name).CurrentValue = Guid.NewGuid().ToByteArray();
+            }
+        }
     }
 }

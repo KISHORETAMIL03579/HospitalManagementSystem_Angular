@@ -1,12 +1,12 @@
 # 🏥 CareFlow Hospital Management System (HMS)
 
-> A modern, enterprise-grade **Hospital Management System** built with **Angular 21** (Standalone Components, Signals, Modern Control Flow, Tailwind CSS v4) and **ASP.NET Core 10** (.NET 10, Entity Framework Core, SQL Server) adhering to **Clean Architecture** and **Feature-Based Frontend Design**.
+> A modern, enterprise-grade **Hospital Management System** built with **Angular 21** (Standalone Components, Signals, Modern Control Flow, Tailwind CSS v4) and **ASP.NET Core 10** (.NET 10, Entity Framework Core, PostgreSQL or SQL Server) adhering to **Clean Architecture** and **Feature-Based Frontend Design**.
 
 [![Angular 21](https://img.shields.io/badge/Angular-21.2-red?logo=angular)](https://angular.dev/)
 [![.NET 10 Build](https://img.shields.io/badge/.NET-10.0-purple?logo=dotnet)](https://dotnet.microsoft.com/)
 [![TypeScript 5.9](https://img.shields.io/badge/TypeScript-5.9-blue?logo=typescript)](https://www.typescriptlang.org/)
 [![Tailwind CSS v4](https://img.shields.io/badge/Tailwind_CSS-v4.0-38bdf8?logo=tailwindcss)](https://tailwindcss.com/)
-[![SQL Server](https://img.shields.io/badge/SQL_Server-2022-red?logo=microsoftsqlserver)](https://www.microsoft.com/sql-server/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Database-4169E1?logo=postgresql)](https://www.postgresql.org/)
 
 ---
 
@@ -70,7 +70,7 @@ flowchart TD
     end
 
     subgraph Database ["Persistence Layer"]
-        SQLServer[("Microsoft SQL Server / LocalDB")]
+        Database[("PostgreSQL / Microsoft SQL Server")]
     end
 
     %% Flow connections
@@ -372,7 +372,10 @@ HospitalManagementSystem_Angular/
 ### Prerequisites
 - [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (or .NET 9+)
 - [Node.js (v20+)](https://nodejs.org/) & `npm`
-- [SQL Server](https://www.microsoft.com/sql-server/) (or LocalDB)
+- [PostgreSQL](https://www.postgresql.org/) (preferred; configured by `ConnectionStrings:PostgreSqlConnection`)
+- SQL Server is also supported through `ConnectionStrings:SqlServerConnection`; LocalDB only works on Windows
+
+Set a local PostgreSQL password before starting the API. Either replace the placeholder in `backend/HospitalManagement.Api/appsettings.json` (keep that local change out of commits) or override the connection string through `ConnectionStrings__PostgreSqlConnection`.
 
 ### 1. Clone Repository
 ```powershell
@@ -385,12 +388,20 @@ cd HospitalManagementSystem_Angular
 # Restore and build the .NET solution
 dotnet build backend/HospitalManagement.slnx
 
-# Apply EF Core migrations to SQL Server
-dotnet ef database update --project backend/HospitalManagement.Infrastructure --startup-project backend/HospitalManagement.Api
+# Install the EF Core CLI (matches the EF Core package version)
+dotnet tool install --global dotnet-ef --version 10.0.15
+
+# Apply the PostgreSQL migrations
+$env:DatabaseProvider = "PostgreSql"
+$env:ConnectionStrings__PostgreSqlConnection = "Host=localhost;Port=5432;Database=HMS;Username=postgres;Password=<your-password>"
+dotnet ef database update --project backend/HospitalManagement.PostgreSqlMigrations --startup-project backend/HospitalManagement.Api
 
 # Start ASP.NET Core API (Runs at http://localhost:5000)
+$env:DatabaseProvider = "Auto"
 npm run start:backend
 ```
+
+The API probes PostgreSQL first and falls back to SQL Server when PostgreSQL is unavailable and a SQL Server connection is configured. Set `DatabaseProvider=SqlServer` (or `SMSS`) to explicitly select SQL Server. Existing development data is preserved; set `Database:ResetDevelopmentData=true` only when you intend to erase and reseed it.
 
 ### 3. Frontend Setup
 ```powershell

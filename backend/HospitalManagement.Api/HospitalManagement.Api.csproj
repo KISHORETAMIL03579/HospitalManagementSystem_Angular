@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\HospitalManagement.Application\HospitalManagement.Application.csproj" />
     <ProjectReference Include="..\HospitalManagement.Infrastructure\HospitalManagement.Infrastructure.csproj" />
+    <ProjectReference Include="..\HospitalManagement.PostgreSqlMigrations\HospitalManagement.PostgreSqlMigrations.csproj" />
   </ItemGroup>
 
   <ItemGroup>

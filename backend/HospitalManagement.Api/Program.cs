@@ -29,6 +29,15 @@ Log.Logger = new LoggerConfiguration()
 
 builder.Host.UseSerilog();
 
+var database = await DatabaseProviderResolver.ResolveAsync(builder.Configuration);
+if (database.PostgreSqlFailure is not null)
+{
+    Log.Warning(
+        "PostgreSQL is unavailable; using SQL Server instead. PostgreSQL connection failed: {Error}",
+        database.PostgreSqlFailure);
+}
+Log.Information("Using {DatabaseProvider} for the application database.", database.Provider);
+
 // Add services to the container
 builder.Services.Configure<RouteOptions>(options =>
 {
@@ -246,7 +255,7 @@ builder.Services.AddSwaggerGen(options =>
 
 // Add Clean Architecture layers
 builder.Services.AddApplication();
-builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddInfrastructure(builder.Configuration, database);
 
 if (builder.Environment.IsDevelopment() && string.IsNullOrWhiteSpace(configuredJwtSecret))
 {
@@ -300,7 +309,7 @@ builder.Services.AddRateLimiter(options =>
 
 // Configure Observability Health Checks
 builder.Services.AddHealthChecks()
-    .AddCheck<DatabaseHealthCheck>("database_sqlserver");
+    .AddCheck<DatabaseHealthCheck>("database");
 
 var app = builder.Build();
 
@@ -378,7 +387,7 @@ app.MapHealthChecks("/health/live", new HealthCheckOptions
 
 app.MapHealthChecks("/health/ready", new HealthCheckOptions
 {
-    Predicate = check => check.Name == "database_sqlserver"
+    Predicate = check => check.Name == "database"
 });
 
 app.MapControllers();
@@ -394,57 +403,22 @@ using (var scope = app.Services.CreateScope())
         var passwordHasher = services.GetRequiredService<IPasswordHasher>();
         var logger = services.GetRequiredService<ILogger<Program>>();
 
-        if (dbContext.Database.IsSqlServer() && await dbContext.Database.CanConnectAsync())
-        {
-            var connection = dbContext.Database.GetDbConnection();
-            await connection.OpenAsync();
-            try
-            {
-                using var cmd = connection.CreateCommand();
-                cmd.CommandText = """
-                    SELECT
-                        CASE WHEN OBJECT_ID(N'[dbo].[Users]', N'U') IS NOT NULL THEN 1 ELSE 0 END,
-                        CASE WHEN OBJECT_ID(N'[dbo].[__EFMigrationsHistory]', N'U') IS NOT NULL THEN 1 ELSE 0 END
-                    """;
-                using var reader = await cmd.ExecuteReaderAsync();
-                if (await reader.ReadAsync())
-                {
-                    var hasUsersTable = reader.GetInt32(0) == 1;
-                    var hasMigrationHistory = reader.GetInt32(1) == 1;
-                    if (hasUsersTable && !hasMigrationHistory)
-                    {
-                        await reader.CloseAsync();
-                        if (!app.Environment.IsDevelopment())
-                        {
-                            throw new InvalidOperationException(
-                                "Database has existing tables without __EFMigrationsHistory. Apply EF Core migrations manually before starting in non-development environments.");
-                        }
-
-                        // Transition legacy EnsureCreated() development LocalDB onto tracked EF Core migrations.
-                        await dbContext.Database.EnsureDeletedAsync();
-                    }
-                }
-            }
-            finally
-            {
-                await connection.CloseAsync();
-            }
-        }
-
         await dbContext.Database.MigrateAsync();
 
         if (app.Environment.IsDevelopment())
         {
-            await DbInitializer.SeedAsync(dbContext, passwordHasher, logger, isDevelopment: true);
+            await DbInitializer.SeedAsync(
+                dbContext,
+                passwordHasher,
+                logger,
+                isDevelopment: true,
+                resetExistingData: builder.Configuration.GetValue<bool>("Database:ResetDevelopmentData"));
         }
     }
     catch (Exception ex)
     {
         Log.Error(ex, "An error occurred while initializing the database.");
-        if (!app.Environment.IsDevelopment())
-        {
-            throw;
-        }
+        throw;
     }
 }
 

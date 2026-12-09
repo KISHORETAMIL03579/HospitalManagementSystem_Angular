@@ -17,11 +17,11 @@ namespace HospitalManagement.Infrastructure;
 
 public static class DependencyInjection
 {
-    public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddInfrastructure(
+        this IServiceCollection services,
+        IConfiguration configuration,
+        DatabaseProviderSelection database)
     {
-        var connectionString = configuration.GetConnectionString("DefaultConnection")
-            ?? "Server=(localdb)\\MSSQLLocalDB;Database=HMS;Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True";
-
         services.Configure<JwtSettings>(options =>
         {
             var section = configuration.GetSection(JwtSettings.SectionName);
@@ -56,7 +56,20 @@ public static class DependencyInjection
         });
 
         services.AddDbContext<HospitalDbContext>(options =>
-            options.UseSqlServer(connectionString));
+        {
+            if (database.Provider == DatabaseProviderKind.PostgreSql)
+            {
+                options.UseNpgsql(
+                    database.ConnectionString,
+                    npgsql => npgsql.MigrationsAssembly("HospitalManagement.PostgreSqlMigrations"));
+            }
+            else
+            {
+                options.UseSqlServer(
+                    database.ConnectionString,
+                    sqlServer => sqlServer.MigrationsAssembly("HospitalManagement.Infrastructure"));
+            }
+        });
 
         services.Configure<SmtpSettings>(options =>
         {

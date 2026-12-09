@@ -52,7 +52,7 @@ npm run format
 
 ---
 
-## ⚙️ BACKEND GUIDE (ASP.NET Core 10 + SQL Server)
+## ⚙️ BACKEND GUIDE (ASP.NET Core 10 + PostgreSQL / SQL Server)
 
 ### Location
 Path: `d:\Projects\HospitalManagementSystem\backend`
@@ -83,13 +83,24 @@ cd d:\Projects\HospitalManagementSystem\backend
 dotnet format HospitalManagement.slnx
 ```
 
-### 5. EF Core Database Migrations (SQL Server: Database `HMS`)
+### 5. EF Core Database Migrations (Database `HMS`)
 ```powershell
 cd d:\Projects\HospitalManagementSystem\backend
 
-# Add new migration
-dotnet ef migrations add <MigrationName> --project HospitalManagement.Infrastructure --startup-project HospitalManagement.Api
+# Install or update the EF Core CLI (matches the EF Core package version)
+dotnet tool install --global dotnet-ef --version 10.0.15
 
-# Update database schema
+# PostgreSQL migrations
+$env:DatabaseProvider = "PostgreSql"
+$env:ConnectionStrings__PostgreSqlConnection = "Host=localhost;Port=5432;Database=HMS;Username=postgres;Password=<your-password>"
+dotnet ef migrations add <MigrationName> --project HospitalManagement.PostgreSqlMigrations --startup-project HospitalManagement.Api --output-dir Migrations
+dotnet ef database update --project HospitalManagement.PostgreSqlMigrations --startup-project HospitalManagement.Api
+
+# SQL Server migrations (set the provider and connection for this terminal)
+$env:DatabaseProvider = "SqlServer"
+$env:ConnectionStrings__SqlServerConnection = "<SQL Server connection string>"
+dotnet ef migrations add <MigrationName> --project HospitalManagement.Infrastructure --startup-project HospitalManagement.Api
 dotnet ef database update --project HospitalManagement.Infrastructure --startup-project HospitalManagement.Api
 ```
+
+At runtime, `DatabaseProvider=Auto` probes PostgreSQL first and falls back to SQL Server if a SQL Server connection is configured and reachable. Set `DatabaseProvider` to `PostgreSql`, `SqlServer`, or `SMSS` to force a provider. LocalDB is Windows-only; use a normal SQL Server connection string on Linux. Existing development data is preserved unless `Database:ResetDevelopmentData=true` is explicitly set.

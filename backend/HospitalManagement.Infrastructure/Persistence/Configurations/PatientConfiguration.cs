@@ -52,8 +52,6 @@ public class PatientConfiguration : IEntityTypeConfiguration<Patient>
         builder.Property(p => p.EmergencyContactPhone)
             .HasMaxLength(20);
 
-        builder.Property(p => p.RowVersion)
-            .IsRowVersion();
     }
 }
 

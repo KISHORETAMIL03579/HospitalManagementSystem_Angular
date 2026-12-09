@@ -40,12 +40,12 @@ public class DatabaseHealthCheck : IHealthCheck
                 return HealthCheckResult.Healthy($"Database connection is healthy ({stopwatch.ElapsedMilliseconds} ms)", data);
             }
 
-            return HealthCheckResult.Unhealthy("Cannot connect to SQL Server database.", data: data);
+            return HealthCheckResult.Unhealthy("Cannot connect to the configured database.", data: data);
         }
         catch (Exception ex)
         {
             stopwatch.Stop();
-            _logger.LogError(ex, "Health check failed for SQL Server database after {ElapsedMilliseconds} ms.", stopwatch.ElapsedMilliseconds);
+            _logger.LogError(ex, "Database health check failed after {ElapsedMilliseconds} ms.", stopwatch.ElapsedMilliseconds);
 
             return HealthCheckResult.Unhealthy(
                 "Database health check threw an exception.",
