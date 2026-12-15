@@ -78,7 +78,7 @@ public class AuthServiceTests
         };
 
         // Act
-        var response = await _authService.LoginAsync(request);
+        var response = await _authService.LoginAsync(request, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.NotNull(response);
@@ -112,7 +112,7 @@ public class AuthServiceTests
         };
 
         // Act & Assert
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => _authService.LoginAsync(request));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => _authService.LoginAsync(request, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -120,7 +120,7 @@ public class AuthServiceTests
     {
         var request = new RegisterUserRequest();
 
-        var ex = await Assert.ThrowsAsync<ValidationException>(() => _authService.RegisterAsync(request));
+        var ex = await Assert.ThrowsAsync<ValidationException>(() => _authService.RegisterAsync(request, TestContext.Current.CancellationToken));
         Assert.NotEmpty(ex.Errors);
     }
 
@@ -137,7 +137,7 @@ public class AuthServiceTests
             InvitationCode = "RECEPT-MAIN"
         };
 
-        var ex = await Assert.ThrowsAsync<ValidationException>(() => _authService.RegisterAsync(request));
+        var ex = await Assert.ThrowsAsync<ValidationException>(() => _authService.RegisterAsync(request, TestContext.Current.CancellationToken));
         Assert.Contains(ex.Errors, e => e.PropertyName == "Email");
     }
 
@@ -154,7 +154,7 @@ public class AuthServiceTests
             InvitationCode = "RECEPT-MAIN"
         };
 
-        var ex = await Assert.ThrowsAsync<ValidationException>(() => _authService.RegisterAsync(request));
+        var ex = await Assert.ThrowsAsync<ValidationException>(() => _authService.RegisterAsync(request, TestContext.Current.CancellationToken));
         Assert.Contains(ex.Errors, e => e.PropertyName == "ConfirmPassword" && e.ErrorMessage.Contains("do not match"));
     }
 
@@ -174,7 +174,7 @@ public class AuthServiceTests
         _userRepositoryMock.Setup(r => r.GetInvitationByCodeAsync("INVALID-CODE-XYZ", It.IsAny<CancellationToken>()))
             .ReturnsAsync((InvitationCode?)null);
 
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _authService.RegisterAsync(request));
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _authService.RegisterAsync(request, TestContext.Current.CancellationToken));
         Assert.Contains("Invalid or unrecognized invitation code", ex.Message);
     }
 
@@ -201,7 +201,7 @@ public class AuthServiceTests
         _userRepositoryMock.Setup(r => r.GetInvitationByCodeAsync("EXPIRED-2025", It.IsAny<CancellationToken>()))
             .ReturnsAsync(expiredInvitation);
 
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _authService.RegisterAsync(request));
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _authService.RegisterAsync(request, TestContext.Current.CancellationToken));
         Assert.Contains("expired", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -229,7 +229,7 @@ public class AuthServiceTests
         _userRepositoryMock.Setup(r => r.GetInvitationByCodeAsync("USED-CODE-999", It.IsAny<CancellationToken>()))
             .ReturnsAsync(usedInvitation);
 
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _authService.RegisterAsync(request));
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _authService.RegisterAsync(request, TestContext.Current.CancellationToken));
         Assert.Contains("already been used", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -272,7 +272,7 @@ public class AuthServiceTests
             .Callback<User, CancellationToken>((u, ct) => capturedUser = u)
             .ReturnsAsync((User u, CancellationToken ct) => u);
 
-        var response = await _authService.RegisterAsync(request);
+        var response = await _authService.RegisterAsync(request, TestContext.Current.CancellationToken);
 
         Assert.NotNull(response);
         Assert.NotNull(capturedUser);
@@ -295,7 +295,7 @@ public class AuthServiceTests
         _userRepositoryMock.Setup(r => r.GetByEmailOrUsernameAsync("doctor@careflow.com", It.IsAny<CancellationToken>()))
             .ReturnsAsync(user);
 
-        var result = await _authService.ForgotPasswordAsync(new ForgotPasswordRequest { Email = "doctor@careflow.com" });
+        var result = await _authService.ForgotPasswordAsync(new ForgotPasswordRequest { Email = "doctor@careflow.com" }, TestContext.Current.CancellationToken);
 
         Assert.True(result);
         _userRepositoryMock.Verify(r => r.SavePasswordResetTokenAsync(It.IsAny<PasswordResetToken>(), It.IsAny<CancellationToken>()), Times.Once);
@@ -308,7 +308,7 @@ public class AuthServiceTests
         _userRepositoryMock.Setup(r => r.GetByEmailOrUsernameAsync("nonexistent@careflow.com", It.IsAny<CancellationToken>()))
             .ReturnsAsync((User?)null);
 
-        var result = await _authService.ForgotPasswordAsync(new ForgotPasswordRequest { Email = "nonexistent@careflow.com" });
+        var result = await _authService.ForgotPasswordAsync(new ForgotPasswordRequest { Email = "nonexistent@careflow.com" }, TestContext.Current.CancellationToken);
 
         Assert.True(result);
         _userRepositoryMock.Verify(r => r.SavePasswordResetTokenAsync(It.IsAny<PasswordResetToken>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -338,7 +338,7 @@ public class AuthServiceTests
         {
             UsernameOrEmail = "nurse1@careflow.com",
             Password = "Admin123!"
-        });
+        }, TestContext.Current.CancellationToken);
 
         Assert.False(string.IsNullOrWhiteSpace(response.RefreshToken));
         Assert.False(string.IsNullOrWhiteSpace(user.RefreshToken));
@@ -408,23 +408,23 @@ public class AuthServiceTests
                 return Task.CompletedTask;
             });
 
-        var loginResponse = await service.LoginAsync(new LoginRequest { UsernameOrEmail = "doctor1", Password = "Pass123!" });
+        var loginResponse = await service.LoginAsync(new LoginRequest { UsernameOrEmail = "doctor1", Password = "Pass123!" }, TestContext.Current.CancellationToken);
         var firstRefreshToken = loginResponse.RefreshToken;
         Assert.False(string.IsNullOrWhiteSpace(loginResponse.SessionId));
 
-        var refreshed = await service.RefreshTokenAsync(firstRefreshToken);
+        var refreshed = await service.RefreshTokenAsync(firstRefreshToken, TestContext.Current.CancellationToken);
         Assert.NotEqual(firstRefreshToken, refreshed.RefreshToken);
         Assert.Equal(loginResponse.SessionId, refreshed.SessionId);
-        Assert.True(await revocationService.IsSessionActiveAsync(loginResponse.SessionId!));
+        Assert.True(await revocationService.IsSessionActiveAsync(loginResponse.SessionId!, TestContext.Current.CancellationToken));
 
         // Replaying the rotated old token should throw AND revoke the active session.
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.RefreshTokenAsync(firstRefreshToken));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.RefreshTokenAsync(firstRefreshToken, TestContext.Current.CancellationToken));
         Assert.Null(user.RefreshToken);
         Assert.Null(user.RefreshTokenExpiryTime);
-        Assert.False(await revocationService.IsSessionActiveAsync(loginResponse.SessionId!));
+        Assert.False(await revocationService.IsSessionActiveAsync(loginResponse.SessionId!, TestContext.Current.CancellationToken));
 
         // Even the newly rotated token is now revoked because reuse was detected.
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.RefreshTokenAsync(refreshed.RefreshToken));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.RefreshTokenAsync(refreshed.RefreshToken, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -490,11 +490,11 @@ public class AuthServiceTests
                 return Task.CompletedTask;
             });
 
-        var login = await service.LoginAsync(new LoginRequest { UsernameOrEmail = "nurse20", Password = "Pass123!" });
+        var login = await service.LoginAsync(new LoginRequest { UsernameOrEmail = "nurse20", Password = "Pass123!" }, TestContext.Current.CancellationToken);
 
         // First call rotates cleanly; second concurrent attempt holding the same stale token sees compare-and-swap failure and revokes family.
-        var task1 = service.RefreshTokenAsync(login.RefreshToken);
-        var task2 = service.RefreshTokenAsync(login.RefreshToken);
+        var task1 = service.RefreshTokenAsync(login.RefreshToken, TestContext.Current.CancellationToken);
+        var task2 = service.RefreshTokenAsync(login.RefreshToken, TestContext.Current.CancellationToken);
 
         var outcomes = await Task.WhenAll(
             task1.ContinueWith(t => t.IsCompletedSuccessfully),
@@ -540,11 +540,11 @@ public class AuthServiceTests
             })
             .Returns(Task.CompletedTask);
 
-        await service.LogoutAsync(15, null, "jti-12345", DateTime.UtcNow.AddMinutes(15));
+        await service.LogoutAsync(15, null, "jti-12345", DateTime.UtcNow.AddMinutes(15), cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Null(user.RefreshToken);
         Assert.Null(user.RefreshTokenExpiryTime);
-        Assert.True(await revocationService.IsAccessTokenRevokedAsync("jti-12345"));
+        Assert.True(await revocationService.IsAccessTokenRevokedAsync("jti-12345", TestContext.Current.CancellationToken));
         _userRepositoryMock.Verify(r => r.RevokeRefreshTokenAsync(15, It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -577,7 +577,8 @@ public class AuthServiceTests
             25,
             tokenHash,
             DateTime.UtcNow.AddDays(5),
-            absoluteExpiresAtUtc: DateTime.UtcNow.AddSeconds(-5));
+            absoluteExpiresAtUtc: DateTime.UtcNow.AddSeconds(-5),
+            cancellationToken: TestContext.Current.CancellationToken);
 
         _userRepositoryMock.Setup(r => r.GetByRefreshTokenAsync(tokenHash, It.IsAny<CancellationToken>()))
             .ReturnsAsync(user);
@@ -591,7 +592,7 @@ public class AuthServiceTests
             })
             .Returns(Task.CompletedTask);
 
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.RefreshTokenAsync(rawToken));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.RefreshTokenAsync(rawToken, TestContext.Current.CancellationToken));
         Assert.Null(user.RefreshToken);
     }
 
@@ -608,7 +609,7 @@ public class AuthServiceTests
             _registerValidator,
             tokenRevocationService: revocationService);
 
-        var sessionId = await revocationService.CreateSessionAsync(30, "hashA", DateTime.UtcNow.AddDays(7));
+        var sessionId = await revocationService.CreateSessionAsync(30, "hashA", DateTime.UtcNow.AddDays(7), cancellationToken: TestContext.Current.CancellationToken);
         var user = new User
         {
             UserId = 30,
@@ -626,11 +627,11 @@ public class AuthServiceTests
         {
             CurrentPassword = "OldPass123!",
             NewPassword = "NewPass456!"
-        });
+        }, TestContext.Current.CancellationToken);
 
         Assert.True(changed);
         Assert.Null(user.RefreshToken);
-        Assert.False(await revocationService.IsSessionActiveAsync(sessionId));
+        Assert.False(await revocationService.IsSessionActiveAsync(sessionId, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -652,7 +653,7 @@ public class AuthServiceTests
             .ReturnsAsync(new StaffRegistrationRequest { Status = RegistrationStatus.Pending });
 
         await Assert.ThrowsAsync<HospitalManagement.Application.Auth.Exceptions.AccountPendingApprovalException>(
-            () => service.LoginAsync(new LoginRequest { UsernameOrEmail = "pending@careflow.com", Password = "Pass123!" }));
+            () => service.LoginAsync(new LoginRequest { UsernameOrEmail = "pending@careflow.com", Password = "Pass123!" }, TestContext.Current.CancellationToken));
 
         revocationMock.Verify(
             r => r.CreateSessionAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<DateTime>(), It.IsAny<DateTime?>(), It.IsAny<CancellationToken>()),

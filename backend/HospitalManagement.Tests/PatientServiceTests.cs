@@ -48,7 +48,7 @@ public class PatientServiceTests
             });
 
         // Act
-        var result = await _patientService.CreatePatientAsync(request);
+        var result = await _patientService.CreatePatientAsync(request, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.NotNull(result);
@@ -75,7 +75,7 @@ public class PatientServiceTests
         };
 
         // Act & Assert
-        await Assert.ThrowsAsync<ValidationException>(() => _patientService.CreatePatientAsync(request));
+        await Assert.ThrowsAsync<ValidationException>(() => _patientService.CreatePatientAsync(request, TestContext.Current.CancellationToken));
     }
 }
 

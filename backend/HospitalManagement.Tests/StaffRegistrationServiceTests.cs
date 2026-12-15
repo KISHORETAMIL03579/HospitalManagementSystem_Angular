@@ -53,7 +53,7 @@ public class StaffRegistrationServiceTests
             .Callback<StaffRegistrationRequest, CancellationToken>((s, ct) => capturedReq = s)
             .ReturnsAsync((StaffRegistrationRequest s, CancellationToken ct) => s);
 
-        var result = await _staffRegistrationService.SubmitStaffRegistrationRequestAsync(request);
+        var result = await _staffRegistrationService.SubmitStaffRegistrationRequestAsync(request, TestContext.Current.CancellationToken);
 
         Assert.NotNull(result);
         Assert.NotNull(capturedReq);
@@ -69,7 +69,7 @@ public class StaffRegistrationServiceTests
             .ReturnsAsync((StaffRegistrationRequest?)null);
 
         await Assert.ThrowsAsync<KeyNotFoundException>(() =>
-            _staffRegistrationService.ApproveStaffRegistrationRequestAsync(999, 1, new ApproveStaffRequest()));
+            _staffRegistrationService.ApproveStaffRegistrationRequestAsync(999, 1, new ApproveStaffRequest(), TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -88,7 +88,7 @@ public class StaffRegistrationServiceTests
         };
 
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            _staffRegistrationService.SubmitStaffRegistrationRequestAsync(request));
+            _staffRegistrationService.SubmitStaffRegistrationRequestAsync(request, TestContext.Current.CancellationToken));
 
         Assert.Equal("Invitation code is required for staff registration.", ex.Message);
     }
@@ -110,7 +110,7 @@ public class StaffRegistrationServiceTests
             .ReturnsAsync((InvitationCode?)null);
 
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            _staffRegistrationService.SubmitStaffRegistrationRequestAsync(request));
+            _staffRegistrationService.SubmitStaffRegistrationRequestAsync(request, TestContext.Current.CancellationToken));
 
         Assert.Equal("Invalid or expired invitation code.", ex.Message);
     }
@@ -141,7 +141,7 @@ public class StaffRegistrationServiceTests
             .ReturnsAsync(expiredInvitation);
 
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            _staffRegistrationService.SubmitStaffRegistrationRequestAsync(request));
+            _staffRegistrationService.SubmitStaffRegistrationRequestAsync(request, TestContext.Current.CancellationToken));
 
         Assert.Equal("Invalid or expired invitation code.", ex.Message);
     }
@@ -172,7 +172,7 @@ public class StaffRegistrationServiceTests
             .ReturnsAsync(usedInvitation);
 
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            _staffRegistrationService.SubmitStaffRegistrationRequestAsync(request));
+            _staffRegistrationService.SubmitStaffRegistrationRequestAsync(request, TestContext.Current.CancellationToken));
 
         Assert.Equal("Invalid or expired invitation code.", ex.Message);
     }
@@ -205,7 +205,7 @@ public class StaffRegistrationServiceTests
             .ReturnsAsync(boundInvitation);
 
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            _staffRegistrationService.SubmitStaffRegistrationRequestAsync(request));
+            _staffRegistrationService.SubmitStaffRegistrationRequestAsync(request, TestContext.Current.CancellationToken));
 
         Assert.Equal("Invitation code is restricted to a specific email address.", ex.Message);
     }
@@ -239,7 +239,7 @@ public class StaffRegistrationServiceTests
             .ReturnsAsync(boundInvitation);
 
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            _staffRegistrationService.SubmitStaffRegistrationRequestAsync(request));
+            _staffRegistrationService.SubmitStaffRegistrationRequestAsync(request, TestContext.Current.CancellationToken));
 
         Assert.Equal("Invitation code is restricted to a specific employee ID.", ex.Message);
     }
@@ -272,7 +272,7 @@ public class StaffRegistrationServiceTests
             .ReturnsAsync(nurseInvitation);
 
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            _staffRegistrationService.SubmitStaffRegistrationRequestAsync(request));
+            _staffRegistrationService.SubmitStaffRegistrationRequestAsync(request, TestContext.Current.CancellationToken));
 
         Assert.Equal("Invitation code is not valid for the requested role.", ex.Message);
     }

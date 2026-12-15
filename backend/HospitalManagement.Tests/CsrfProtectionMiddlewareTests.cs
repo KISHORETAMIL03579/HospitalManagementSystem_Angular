@@ -84,8 +84,8 @@ public class CsrfProtectionMiddlewareTests
     public async Task InvokeAsync_RejectsSessionMismatchOrRevokedSessionToken()
     {
         var revocationService = new InMemoryTokenRevocationService();
-        var session1 = await revocationService.CreateSessionAsync(1, "hash1", DateTime.UtcNow.AddDays(1));
-        var session2 = await revocationService.CreateSessionAsync(1, "hash2", DateTime.UtcNow.AddDays(1));
+        var session1 = await revocationService.CreateSessionAsync(1, "hash1", DateTime.UtcNow.AddDays(1), cancellationToken: TestContext.Current.CancellationToken);
+        var session2 = await revocationService.CreateSessionAsync(1, "hash2", DateTime.UtcNow.AddDays(1), cancellationToken: TestContext.Current.CancellationToken);
         var csrfForSession1 = CsrfService.GenerateSessionToken(session1);
 
         var services = new ServiceCollection()
@@ -109,7 +109,7 @@ public class CsrfProtectionMiddlewareTests
         Assert.Equal(StatusCodes.Status403Forbidden, mismatchCtx.Response.StatusCode);
 
         // Revoked session -> 403 even on refresh
-        await revocationService.RevokeSessionAsync(session1);
+        await revocationService.RevokeSessionAsync(session1, TestContext.Current.CancellationToken);
         var revokedCtx = new DefaultHttpContext { RequestServices = services };
         revokedCtx.Request.Method = HttpMethods.Post;
         revokedCtx.Request.Path = "/api/v1/auth/refresh";
@@ -125,7 +125,7 @@ public class CsrfProtectionMiddlewareTests
     public async Task InvokeAsync_AllowsMatchingOriginAndActiveSessionBoundCsrfToken()
     {
         var revocationService = new InMemoryTokenRevocationService();
-        var sessionId = await revocationService.CreateSessionAsync(1, "hash1", DateTime.UtcNow.AddDays(1));
+        var sessionId = await revocationService.CreateSessionAsync(1, "hash1", DateTime.UtcNow.AddDays(1), cancellationToken: TestContext.Current.CancellationToken);
         var csrfToken = CsrfService.GenerateSessionToken(sessionId);
 
         var services = new ServiceCollection()
@@ -173,7 +173,7 @@ public class CsrfProtectionMiddlewareTests
             Options.Create(new CsrfSettings { PreviousSecret = "Old_Rotation_Secret_Key_2026_AtLeast_32_Bytes!!" }));
 
         var revocationService = new InMemoryTokenRevocationService();
-        var sessionId = await revocationService.CreateSessionAsync(1, "hash1", DateTime.UtcNow.AddDays(1));
+        var sessionId = await revocationService.CreateSessionAsync(1, "hash1", DateTime.UtcNow.AddDays(1), cancellationToken: TestContext.Current.CancellationToken);
         var tokenFromOldKey = oldKeyService.GenerateSessionToken(sessionId);
 
         var services = new ServiceCollection()

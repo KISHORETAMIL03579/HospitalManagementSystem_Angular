@@ -76,7 +76,7 @@ public class DoctorAvailabilityServiceTests
             .ReturnsAsync(new List<Appointment>());
 
         // Act
-        var result = await _service.GetDoctorAvailabilityAsync(1, date);
+        var result = await _service.GetDoctorAvailabilityAsync(1, date, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Equal(8, result.TotalSlotsCount); // 4 morning + 4 afternoon
@@ -124,7 +124,7 @@ public class DoctorAvailabilityServiceTests
             .ReturnsAsync(new List<Appointment>());
 
         // Act
-        var result = await _service.GetDoctorAvailabilityAsync(1, date);
+        var result = await _service.GetDoctorAvailabilityAsync(1, date, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Equal("On leave", result.AvailabilityStatus);
@@ -173,7 +173,7 @@ public class DoctorAvailabilityServiceTests
             .ReturnsAsync(new List<Appointment>());
 
         // Act
-        var result = await _service.GetDoctorAvailabilityAsync(1, date);
+        var result = await _service.GetDoctorAvailabilityAsync(1, date, TestContext.Current.CancellationToken);
 
         // Assert
         // Total 6 slots: 09:00-09:30, 09:30-10:00, 10:00-10:30, 10:30-11:00, 11:00-11:30, 11:30-12:00
@@ -240,7 +240,7 @@ public class DoctorAvailabilityServiceTests
             .ReturnsAsync(appointments);
 
         // Act
-        var result = await _service.GetDoctorAvailabilityAsync(1, date);
+        var result = await _service.GetDoctorAvailabilityAsync(1, date, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Equal(4, result.TotalSlotsCount);
@@ -288,7 +288,7 @@ public class DoctorAvailabilityServiceTests
         };
 
         // Act
-        var result = await _service.CheckExceptionConflictsAsync(1, dto);
+        var result = await _service.CheckExceptionConflictsAsync(1, dto, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.True(result.HasConflicts);

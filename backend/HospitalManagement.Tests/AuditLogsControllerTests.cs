@@ -55,7 +55,8 @@ public class AuditLogsControllerTests
             fromDate: null,
             toDate: null,
             page: 1,
-            pageSize: 20);
+            pageSize: 20,
+            cancellationToken: TestContext.Current.CancellationToken);
 
         // Assert
         var okResult = Assert.IsType<OkObjectResult>(result);

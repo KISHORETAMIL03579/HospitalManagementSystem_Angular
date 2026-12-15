@@ -60,7 +60,7 @@ public class DoctorServiceTests
             });
 
         // Act
-        var result = await _doctorService.CreateDoctorAsync(request);
+        var result = await _doctorService.CreateDoctorAsync(request, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.NotNull(result);
@@ -86,6 +86,6 @@ public class DoctorServiceTests
         };
 
         // Act & Assert
-        await Assert.ThrowsAsync<ValidationException>(() => _doctorService.CreateDoctorAsync(request));
+        await Assert.ThrowsAsync<ValidationException>(() => _doctorService.CreateDoctorAsync(request, TestContext.Current.CancellationToken));
     }
 }

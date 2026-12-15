@@ -61,7 +61,7 @@ public class AppointmentServiceTests
             });
 
         // Act
-        var result = await _appointmentService.CreateAppointmentAsync(request);
+        var result = await _appointmentService.CreateAppointmentAsync(request, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.NotNull(result);
@@ -88,7 +88,7 @@ public class AppointmentServiceTests
             .ReturnsAsync(true);
 
         // Act & Assert
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _appointmentService.CreateAppointmentAsync(request));
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _appointmentService.CreateAppointmentAsync(request, TestContext.Current.CancellationToken));
         Assert.Contains("already booked", ex.Message);
     }
 }
