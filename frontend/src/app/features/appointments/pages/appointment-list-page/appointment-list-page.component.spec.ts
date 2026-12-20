@@ -91,6 +91,16 @@ afterEach(() => {
 });
 
 describe("AppointmentListPageComponent", () => {
+  it("renders the table and calendar view switcher", () => {
+    const { fixture } = createFixture(undefined, "table");
+    const buttonLabels = fixture.debugElement
+      .queryAll(By.css("button"))
+      .map((button) => button.nativeElement.textContent.trim());
+
+    expect(buttonLabels).toContain("Table");
+    expect(buttonLabels).toContain("Calendar");
+  });
+
   it("passes calendar date and doctor selections to the booking modal", () => {
     const { fixture } = createFixture();
     const page = fixture.componentInstance;

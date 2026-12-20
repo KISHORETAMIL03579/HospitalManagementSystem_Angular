@@ -8,14 +8,16 @@ import { IconComponent } from "../icon/icon.component";
   imports: [IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <!-- Banner Variant -->
-    @if (variant === "banner") {
-      <div
-        [class]="
-          'flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm ' +
-          className
-        "
-      >
+    <div
+      [class]="
+        variant === 'banner'
+          ? 'flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm ' +
+            className
+          : 'flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 ' +
+            className
+      "
+    >
+      @if (variant === "banner") {
         <div>
           <div class="flex items-center gap-3">
             @if (iconBgColor && iconName) {
@@ -47,20 +49,7 @@ import { IconComponent } from "../icon/icon.component";
             </div>
           </div>
         </div>
-        <div class="flex items-center gap-3 self-start sm:self-auto flex-wrap">
-          <ng-content select="[actions]"></ng-content>
-        </div>
-      </div>
-    }
-
-    <!-- Default Variant -->
-    @if (variant !== "banner") {
-      <div
-        [class]="
-          'flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 ' +
-          className
-        "
-      >
+      } @else {
         <div>
           <h1
             class="text-2xl font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2.5"
@@ -81,13 +70,17 @@ import { IconComponent } from "../icon/icon.component";
             </p>
           }
         </div>
-        <div
-          class="flex items-center gap-2.5 self-start sm:self-auto flex-wrap"
-        >
-          <ng-content select="[actions]"></ng-content>
-        </div>
+      }
+      <div
+        [class]="
+          variant === 'banner'
+            ? 'flex items-center gap-3 self-start sm:self-auto flex-wrap'
+            : 'flex items-center gap-2.5 self-start sm:self-auto flex-wrap'
+        "
+      >
+        <ng-content select="[actions]"></ng-content>
       </div>
-    }
+    </div>
   `,
 })
 export class PageHeaderComponent {
