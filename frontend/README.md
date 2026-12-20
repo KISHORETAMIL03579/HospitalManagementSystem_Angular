@@ -27,14 +27,18 @@ The frontend uses `proxy.conf.json` to proxy API calls (`/api/v1`) to the backen
 
 ## 🛠️ Available Scripts
 
-| Script | Command | Purpose |
-| :--- | :--- | :--- |
-| `npm run dev` | `ng serve --port 5173 --ssl` | Starts the Angular HTTPS development server |
-| `npm run build` | `ng build` | Compiles production bundle to `dist/frontend` |
-| `npm run watch` | `ng build --watch --configuration development` | Incremental dev compilation |
-| `npm run lint` | `oxlint` | Runs fast Oxlint diagnostics (0 warnings target) |
-| `npm run format` | `prettier --write "src/**/*.{ts,html,css,json}"` | Auto-formats code with Prettier |
-| `npm run format:check`| `prettier --check "src/**/*.{ts,html,css,json}"` | Checks formatting compliance |
+| Script                 | Command                                          | Purpose                                          |
+| :--------------------- | :----------------------------------------------- | :----------------------------------------------- |
+| `npm run dev`          | `ng serve --port 5173 --ssl`                     | Starts the Angular HTTPS development server      |
+| `npm run build`        | `ng build`                                       | Compiles production bundle to `dist/frontend`    |
+| `npm test`             | `ng test --watch=false`                          | Runs Angular unit tests with Vitest              |
+| `npm run watch`        | `ng build --watch --configuration development`   | Incremental dev compilation                      |
+| `npm run lint`         | `oxlint`                                         | Runs fast Oxlint diagnostics (0 warnings target) |
+| `npm run format`       | `prettier --write "src/**/*.{ts,html,css,json}"` | Auto-formats code with Prettier                  |
+| `npm run format:check` | `prettier --check "src/**/*.{ts,html,css,json}"` | Checks formatting compliance                     |
+
+Notifications and notification preferences are currently stored in browser
+`localStorage`; they are not synchronized across devices or backed by a server.
 
 ---
 

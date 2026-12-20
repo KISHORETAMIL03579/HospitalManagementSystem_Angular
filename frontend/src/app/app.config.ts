@@ -4,12 +4,7 @@ import {
   provideAppInitializer,
   provideZoneChangeDetection,
 } from "@angular/core";
-import {
-  provideRouter,
-  withComponentInputBinding,
-  withPreloading,
-  PreloadAllModules,
-} from "@angular/router";
+import { provideRouter, withComponentInputBinding } from "@angular/router";
 import {
   provideHttpClient,
   withInterceptors,
@@ -27,11 +22,7 @@ export const appConfig: ApplicationConfig = {
       eventCoalescing: true,
       runCoalescing: true,
     }),
-    provideRouter(
-      routes,
-      withComponentInputBinding(),
-      withPreloading(PreloadAllModules),
-    ),
+    provideRouter(routes, withComponentInputBinding()),
     provideHttpClient(
       withNoXsrfProtection(),
       withInterceptors([authInterceptor]),

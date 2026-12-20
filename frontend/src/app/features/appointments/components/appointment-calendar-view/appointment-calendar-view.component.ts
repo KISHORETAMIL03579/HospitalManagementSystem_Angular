@@ -11,6 +11,7 @@ import { FormsModule } from "@angular/forms";
 import { DateTime } from "luxon";
 import {
   AppointmentDto,
+  AppointmentBookingRequest,
   AppointmentStatus,
 } from "@core/models/appointment.models";
 import { DoctorDto } from "@core/models/doctor.models";
@@ -886,10 +887,7 @@ export class AppointmentCalendarViewComponent {
   readonly doctors = input<DoctorDto[]>([]);
 
   @Output() selectAppointment = new EventEmitter<AppointmentDto>();
-  @Output() bookAppointment = new EventEmitter<{
-    date?: string;
-    doctorId?: number;
-  }>();
+  @Output() bookAppointment = new EventEmitter<AppointmentBookingRequest>();
 
   private settingsService = inject(SettingsService);
 
@@ -1225,7 +1223,7 @@ export class AppointmentCalendarViewComponent {
     this.isDoctorShiftsOpen.update((v) => !v);
   }
 
-  onDoctorChange(val: any): void {
+  onDoctorChange(val: string | number): void {
     const norm = val === "ALL" || val === "" ? "ALL" : Number(val);
     this.selectedDoctorId.set(norm);
   }

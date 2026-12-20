@@ -7,7 +7,7 @@ import {
   signal,
 } from "@angular/core";
 import { FormsModule } from "@angular/forms";
-import { AuthService } from "@core/services/auth.service";
+import { StaffRegistrationService } from "@core/services/staff-registration.service";
 import { IconComponent } from "@shared/components/icon/icon.component";
 import {
   StaffRegistrationRequest,
@@ -335,7 +335,7 @@ import { formatDateByPattern } from "@core/utils/date-utils";
   `,
 })
 export class RegistrationStatusModalComponent {
-  private authService = inject(AuthService);
+  private staffRegistrationService = inject(StaffRegistrationService);
 
   @Input() isOpen = false;
   @Output() close = new EventEmitter<void>();
@@ -362,19 +362,21 @@ export class RegistrationStatusModalComponent {
     this.error.set(null);
     this.statusRecord.set(null);
 
-    this.authService.getRegistrationStatus(this.email.trim()).subscribe({
-      next: (data) => {
-        this.statusRecord.set(data);
-        this.loading.set(false);
-      },
-      error: (err) => {
-        this.error.set(
-          err?.error?.message ||
-            `No registration application found matching email '${this.email}'. Please verify your email or submit a new staff registration request.`,
-        );
-        this.loading.set(false);
-      },
-    });
+    this.staffRegistrationService
+      .getRegistrationStatus(this.email.trim())
+      .subscribe({
+        next: (data) => {
+          this.statusRecord.set(data);
+          this.loading.set(false);
+        },
+        error: (err) => {
+          this.error.set(
+            err?.error?.message ||
+              `No registration application found matching email '${this.email}'. Please verify your email or submit a new staff registration request.`,
+          );
+          this.loading.set(false);
+        },
+      });
   }
 
   onCloseModal(): void {

@@ -181,7 +181,14 @@ export class NotificationService {
   }
 
   updatePreferences(newPrefs: Partial<NotificationPreferences>): void {
-    this.preferences.update((prev) => ({ ...prev, ...newPrefs }));
+    this.preferences.update((prev) => ({
+      ...prev,
+      ...newPrefs,
+      categories: {
+        ...prev.categories,
+        ...newPrefs.categories,
+      },
+    }));
     this.persist();
   }
 }

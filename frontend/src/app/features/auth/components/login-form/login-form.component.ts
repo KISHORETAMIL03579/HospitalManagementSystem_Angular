@@ -2,6 +2,7 @@ import { Component, inject, signal } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { Router } from "@angular/router";
 import { AuthService } from "@core/services/auth.service";
+import { StaffRegistrationService } from "@core/services/staff-registration.service";
 import { UserRole } from "@core/models/auth.models";
 import { IconComponent } from "@shared/components/icon/icon.component";
 import { RegistrationStatusModalComponent } from "@features/auth/components/registration-status-modal/registration-status-modal.component";
@@ -803,6 +804,7 @@ type LoginStatusType =
 })
 export class LoginFormComponent {
   private authService = inject(AuthService);
+  private staffRegistrationService = inject(StaffRegistrationService);
   private router = inject(Router);
 
   readonly activeTab = signal<"login" | "register">("login");
@@ -973,7 +975,7 @@ export class LoginFormComponent {
 
     this.isRegistering.set(true);
 
-    this.authService
+    this.staffRegistrationService
       .submitStaffRegistration({
         fullName: this.regData.fullName.trim(),
         username: this.regData.username.trim(),

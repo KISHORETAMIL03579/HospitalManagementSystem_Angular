@@ -87,6 +87,16 @@ export interface RegisterUserRequest {
   role: UserRole;
 }
 
+export interface SubmitStaffRegistrationRequest {
+  fullName: string;
+  username: string;
+  email: string;
+  password: string;
+  confirmPassword: string;
+  employeeId?: string;
+  invitationCode: string;
+}
+
 export interface UpdateProfileRequest {
   fullName: string;
   email: string;

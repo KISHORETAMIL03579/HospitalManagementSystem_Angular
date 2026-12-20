@@ -1,5 +1,5 @@
 import { Injectable, inject, signal, computed } from "@angular/core";
-import { HttpClient, HttpParams } from "@angular/common/http";
+import { HttpClient } from "@angular/common/http";
 import { Router } from "@angular/router";
 import {
   Observable,
@@ -20,8 +20,6 @@ import {
   UserDto,
   UpdateProfileRequest,
   ChangePasswordRequest,
-  AdminUserDto,
-  StaffRegistrationRequest,
   RegistrationStatusType,
   isPendingStatus,
   isRejectedStatus,
@@ -66,7 +64,7 @@ export class AuthService {
   });
 
   readonly isStaff = computed(() => {
-    return !this.isPatient();
+    return this.isAuthenticated() && !this.isPatient();
   });
 
   readonly isAdmin = computed(() => {
@@ -143,6 +141,7 @@ export class AuthService {
     }
     this.currentUser.set(null);
     this.roles$ = undefined;
+    this.hydrationPromise = null;
   }
 
   private canEstablishSession(
@@ -317,152 +316,5 @@ export class AuthService {
         }),
       )
       .subscribe();
-  }
-
-  // --- Admin User Management Endpoints ---
-  getAdminUsers(params?: {
-    search?: string;
-    roleId?: number;
-    isActive?: boolean;
-  }): Observable<AdminUserDto[]> {
-    let httpParams = new HttpParams();
-    if (params?.search) httpParams = httpParams.set("search", params.search);
-    if (params?.roleId)
-      httpParams = httpParams.set("roleId", params.roleId.toString());
-    if (params?.isActive !== undefined)
-      httpParams = httpParams.set("isActive", params.isActive.toString());
-
-    return this.http.get<AdminUserDto[]>(`${this.baseUrl}/admin/users`, {
-      params: httpParams,
-    });
-  }
-
-  createAdminUser(data: {
-    fullName: string;
-    email: string;
-    username: string;
-    password: string;
-    roleId: number;
-    employeeId?: string;
-    phone?: string;
-  }): Observable<AdminUserDto> {
-    return this.http.post<AdminUserDto>(`${this.baseUrl}/admin/users`, data);
-  }
-
-  updateAdminUser(
-    id: number,
-    data: {
-      fullName: string;
-      email: string;
-      employeeId?: string;
-      phone?: string;
-      password?: string;
-      roleId: number;
-    },
-  ): Observable<AdminUserDto> {
-    return this.http.put<AdminUserDto>(
-      `${this.baseUrl}/admin/users/${id}`,
-      data,
-    );
-  }
-
-  changeUserRole(userId: number, roleId: number): Observable<AdminUserDto> {
-    return this.http.put<AdminUserDto>(
-      `${this.baseUrl}/admin/users/${userId}/role`,
-      { roleId },
-    );
-  }
-
-  toggleUserStatus(id: number, isActive: boolean): Observable<AdminUserDto> {
-    return this.http.patch<AdminUserDto>(
-      `${this.baseUrl}/admin/users/${id}/status`,
-      { isActive },
-    );
-  }
-
-  deleteAdminUser(id: number): Observable<{ message: string }> {
-    return this.http.delete<{ message: string }>(
-      `${this.baseUrl}/admin/users/${id}`,
-    );
-  }
-
-  // --- Staff Registration & Onboarding Endpoints ---
-  submitStaffRegistration(data: any): Observable<StaffRegistrationRequest> {
-    return this.http.post<StaffRegistrationRequest>(
-      `${this.baseUrl}/staff-registration/requests`,
-      data,
-    );
-  }
-
-  getStaffRequests(status?: number): Observable<StaffRegistrationRequest[]> {
-    let httpParams = new HttpParams();
-    if (status !== undefined)
-      httpParams = httpParams.set("status", status.toString());
-
-    return this.http.get<StaffRegistrationRequest[]>(
-      `${this.baseUrl}/admin/staff-registration/requests`,
-      { params: httpParams },
-    );
-  }
-
-  getStaffRequestById(id: number): Observable<StaffRegistrationRequest> {
-    return this.http.get<StaffRegistrationRequest>(
-      `${this.baseUrl}/admin/staff-registration/requests/${id}`,
-    );
-  }
-
-  approveStaffRequest(
-    requestId: number,
-    data: { authorizedRoleId?: number; notes?: string } | number,
-  ): Observable<StaffRegistrationRequest> {
-    const payload =
-      typeof data === "number" ? { authorizedRoleId: data } : data;
-    return this.http.post<StaffRegistrationRequest>(
-      `${this.baseUrl}/admin/staff-registration/requests/${requestId}/approve`,
-      payload,
-    );
-  }
-
-  rejectStaffRequest(
-    requestId: number,
-    reason: string,
-  ): Observable<StaffRegistrationRequest> {
-    return this.http.post<StaffRegistrationRequest>(
-      `${this.baseUrl}/admin/staff-registration/requests/${requestId}/reject`,
-      { reason },
-    );
-  }
-
-  updateStaffRequest(
-    requestId: number,
-    data: {
-      fullName?: string;
-      email?: string;
-      employeeId?: string;
-      requestedRoleId?: number;
-      departmentId?: number;
-      status?: number;
-      rejectionReason?: string;
-    },
-  ): Observable<StaffRegistrationRequest> {
-    return this.http.put<StaffRegistrationRequest>(
-      `${this.baseUrl}/admin/staff-registration/requests/${requestId}`,
-      data,
-    );
-  }
-
-  retryStaffEmail(requestId: number): Observable<StaffRegistrationRequest> {
-    return this.http.post<StaffRegistrationRequest>(
-      `${this.baseUrl}/admin/staff-registration/requests/${requestId}/retry-email`,
-      {},
-    );
-  }
-
-  getRegistrationStatus(email: string): Observable<StaffRegistrationRequest> {
-    const params = new HttpParams().set("email", email);
-    return this.http.get<StaffRegistrationRequest>(
-      `${this.baseUrl}/staff-registration/status`,
-      { params },
-    );
   }
 }

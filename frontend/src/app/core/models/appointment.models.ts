@@ -38,3 +38,28 @@ export interface UpdateAppointmentStatusRequest {
   status: AppointmentStatus;
   notes?: string;
 }
+
+export interface AppointmentBookingRequest {
+  date?: string;
+  doctorId?: number;
+}
+
+export interface AppointmentPageQuery {
+  patientId?: number;
+  doctorId?: number;
+  date?: string;
+  search?: string;
+  status?: AppointmentStatus;
+  sortBy?: "appointmentDate" | "patientName" | "doctorName" | "status";
+  sortOrder?: "asc" | "desc";
+  page: number;
+  pageSize: number;
+}
+
+export interface PagedAppointmentsResponse {
+  items: AppointmentDto[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+}

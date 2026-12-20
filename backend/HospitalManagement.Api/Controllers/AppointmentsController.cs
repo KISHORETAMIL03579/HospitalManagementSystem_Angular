@@ -1,6 +1,7 @@
 using FluentValidation;
 using HospitalManagement.Application.Appointments.DTOs;
 using HospitalManagement.Application.Appointments.Services;
+using HospitalManagement.Domain.Enums;
 using Microsoft.AspNetCore.Mvc;
 
 using Microsoft.AspNetCore.Authorization;
@@ -55,6 +56,67 @@ public class AppointmentsController : ControllerBase
         }
 
         return Forbid();
+    }
+
+    /// <summary>
+    /// Search and page appointments for the appointment table.
+    /// </summary>
+    [HttpGet("paged")]
+    [ProducesResponseType(typeof(PagedAppointmentsResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetPagedAppointments(
+        [FromQuery] int? patientId,
+        [FromQuery] int? doctorId,
+        [FromQuery] DateTime? date,
+        [FromQuery] string? search,
+        [FromQuery] AppointmentStatus? status,
+        [FromQuery] string sortBy = "appointmentDate",
+        [FromQuery] string sortOrder = "desc",
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 10,
+        CancellationToken cancellationToken = default)
+    {
+        var isStaff = User.IsInRole("Admin") || User.IsInRole("HospitalManager") ||
+                      User.IsInRole("Doctor") || User.IsInRole("Nurse") ||
+                      User.IsInRole("Receptionist") || User.IsInRole("Pharmacist") ||
+                      User.IsInRole("LabTechnician");
+
+        if (!isStaff)
+        {
+            var userIdClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+                ?? User.FindFirst("sub")?.Value;
+            if (!int.TryParse(userIdClaim, out var userId))
+            {
+                return Forbid();
+            }
+
+            patientId = await _appointmentService.GetPatientIdForUserAsync(
+                userId,
+                cancellationToken);
+            if (!patientId.HasValue)
+            {
+                var normalizedPage = Math.Max(1, page);
+                var normalizedPageSize = Math.Clamp(pageSize, 1, 100);
+                return Ok(new PagedAppointmentsResponse
+                {
+                    Page = normalizedPage,
+                    PageSize = normalizedPageSize
+                });
+            }
+        }
+
+        var result = await _appointmentService.GetAppointmentsPageAsync(
+            patientId,
+            doctorId,
+            date,
+            search,
+            status,
+            sortBy,
+            string.Equals(sortOrder, "desc", StringComparison.OrdinalIgnoreCase),
+            page,
+            pageSize,
+            cancellationToken);
+
+        return Ok(result);
     }
 
     /// <summary>

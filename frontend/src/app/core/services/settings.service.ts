@@ -5,6 +5,7 @@ import {
   effect,
   inject,
   NgZone,
+  DestroyRef,
 } from "@angular/core";
 import {
   formatLiveTime,
@@ -14,7 +15,6 @@ import {
   applyFontSize,
   applyDensityMode,
   updateStoredSettings,
-  StoredPreferences,
   getThemePreference,
   getTimeFormatPreference,
   getFontSizePreference,
@@ -104,26 +104,39 @@ export class SettingsService {
   });
 
   private ngZone = inject(NgZone);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly storageListener = () => this.loadFromStorage();
+  private readonly settingsListener = () => this.loadFromStorage();
 
   constructor() {
     this.loadFromStorage();
 
     if (this.isBrowser) {
       // Clock timer runs outside NgZone to avoid triggering full app change detection every second
-      this.ngZone.runOutsideAngular(() => {
+      const clockTimer = this.ngZone.runOutsideAngular(() =>
         setInterval(() => {
           this.currentTime.set(new Date());
-        }, 1000);
-      });
+        }, 1000),
+      );
 
       // Listen to cross-tab storage changes
-      window.addEventListener("storage", () => this.loadFromStorage());
-      window.addEventListener("careflow_settings_updated", () =>
-        this.loadFromStorage(),
+      window.addEventListener("storage", this.storageListener);
+      window.addEventListener(
+        "careflow_settings_updated",
+        this.settingsListener,
       );
 
       // Listen to system theme updates
-      watchSystemTheme();
+      const stopWatchingSystemTheme = watchSystemTheme();
+      this.destroyRef.onDestroy(() => {
+        clearInterval(clockTimer);
+        window.removeEventListener("storage", this.storageListener);
+        window.removeEventListener(
+          "careflow_settings_updated",
+          this.settingsListener,
+        );
+        stopWatchingSystemTheme();
+      });
     }
 
     // Effect to apply classes to <html>
@@ -163,15 +176,19 @@ export class SettingsService {
     }
   }
 
-  updateSetting(key: keyof AppSettings | string, value: any): void {
+  updateSetting<K extends keyof AppSettings>(
+    key: K,
+    value: AppSettings[K],
+  ): void {
     const mappedKey =
       key === "themeMode" ? "theme" : key === "densityMode" ? "density" : key;
-    updateStoredSettings({ [mappedKey]: value });
+    const setting: Partial<AppSettings> = { [mappedKey]: value };
+    updateStoredSettings(setting);
     this.loadFromStorage();
   }
 
   updateSettings(newSettings: Partial<AppSettings>): void {
-    updateStoredSettings(newSettings as StoredPreferences);
+    updateStoredSettings(newSettings);
     this.loadFromStorage();
   }
 

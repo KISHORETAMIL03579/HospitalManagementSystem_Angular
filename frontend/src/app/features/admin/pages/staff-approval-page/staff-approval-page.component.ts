@@ -2,6 +2,7 @@ import { Component, OnInit, inject, signal, computed } from "@angular/core";
 
 import { FormsModule } from "@angular/forms";
 import { AuthService } from "@core/services/auth.service";
+import { StaffRegistrationService } from "@core/services/staff-registration.service";
 import {
   StaffRegistrationRequest,
   RoleDto,
@@ -496,6 +497,7 @@ import { IconComponent } from "@shared/components/icon/icon.component";
 })
 export class StaffApprovalPageComponent implements OnInit {
   private authService = inject(AuthService);
+  private staffRegistrationService = inject(StaffRegistrationService);
 
   readonly requests = signal<StaffRegistrationRequest[]>([]);
   readonly roles = signal<RoleDto[]>([]);
@@ -536,7 +538,7 @@ export class StaffApprovalPageComponent implements OnInit {
 
   fetchRequests(): void {
     this.loading.set(true);
-    this.authService.getStaffRequests().subscribe({
+    this.staffRegistrationService.getStaffRequests().subscribe({
       next: (data) => {
         this.requests.set(data || []);
         this.loading.set(false);
@@ -589,24 +591,26 @@ export class StaffApprovalPageComponent implements OnInit {
 
     const id = req.requestId || req.id;
     const wasRejected = this.isRejected(req.status);
-    this.authService.approveStaffRequest(id, this.selectedRoleId).subscribe({
-      next: () => {
-        this.selectedRequestForApprove.set(null);
-        this.feedback.set({
-          type: "success",
-          message: wasRejected
-            ? `Application for ${req.fullName} re-approved successfully!`
-            : `Application for ${req.fullName} approved successfully!`,
-        });
-        this.fetchRequests();
-      },
-      error: (err) => {
-        this.feedback.set({
-          type: "error",
-          message: err?.error?.message || "Failed to approve request.",
-        });
-      },
-    });
+    this.staffRegistrationService
+      .approveStaffRequest(id, this.selectedRoleId)
+      .subscribe({
+        next: () => {
+          this.selectedRequestForApprove.set(null);
+          this.feedback.set({
+            type: "success",
+            message: wasRejected
+              ? `Application for ${req.fullName} re-approved successfully!`
+              : `Application for ${req.fullName} approved successfully!`,
+          });
+          this.fetchRequests();
+        },
+        error: (err) => {
+          this.feedback.set({
+            type: "error",
+            message: err?.error?.message || "Failed to approve request.",
+          });
+        },
+      });
   }
 
   confirmRejection(): void {
@@ -614,22 +618,24 @@ export class StaffApprovalPageComponent implements OnInit {
     if (!req) return;
 
     const id = req.requestId || req.id;
-    this.authService.rejectStaffRequest(id, this.rejectionReason).subscribe({
-      next: () => {
-        this.selectedRequestForReject.set(null);
-        this.feedback.set({
-          type: "success",
-          message: `Application for ${req.fullName} rejected.`,
-        });
-        this.fetchRequests();
-      },
-      error: (err) => {
-        this.feedback.set({
-          type: "error",
-          message: err?.error?.message || "Failed to reject request.",
-        });
-      },
-    });
+    this.staffRegistrationService
+      .rejectStaffRequest(id, this.rejectionReason)
+      .subscribe({
+        next: () => {
+          this.selectedRequestForReject.set(null);
+          this.feedback.set({
+            type: "success",
+            message: `Application for ${req.fullName} rejected.`,
+          });
+          this.fetchRequests();
+        },
+        error: (err) => {
+          this.feedback.set({
+            type: "error",
+            message: err?.error?.message || "Failed to reject request.",
+          });
+        },
+      });
   }
 
   resendEmail(req: StaffRegistrationRequest): void {
@@ -637,7 +643,7 @@ export class StaffApprovalPageComponent implements OnInit {
     if (!id) return;
 
     this.retryingEmailId.set(id);
-    this.authService.retryStaffEmail(id).subscribe({
+    this.staffRegistrationService.retryStaffEmail(id).subscribe({
       next: () => {
         this.retryingEmailId.set(null);
         this.feedback.set({

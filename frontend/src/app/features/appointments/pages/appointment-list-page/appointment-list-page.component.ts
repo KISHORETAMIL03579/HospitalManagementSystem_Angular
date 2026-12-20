@@ -7,6 +7,14 @@ import {
   DestroyRef,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import {
+  catchError,
+  debounceTime,
+  finalize,
+  of,
+  Subject,
+  switchMap,
+} from "rxjs";
 
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute } from "@angular/router";
@@ -16,7 +24,9 @@ import { AuthService } from "@core/services/auth.service";
 import { SettingsService } from "@core/services/settings.service";
 import {
   AppointmentDto,
+  AppointmentBookingRequest,
   AppointmentStatus,
+  PagedAppointmentsResponse,
 } from "@core/models/appointment.models";
 import { DoctorDto } from "@core/models/doctor.models";
 import { formatTimeSlot, formatDateByPattern } from "@core/utils/date-utils";
@@ -63,7 +73,7 @@ type SortOrder = "asc" | "desc";
           >
             <button
               type="button"
-              (click)="viewMode.set('table')"
+              (click)="setViewMode('table')"
               [class]="
                 'px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ' +
                 (viewMode() === 'table'
@@ -76,7 +86,7 @@ type SortOrder = "asc" | "desc";
             </button>
             <button
               type="button"
-              (click)="viewMode.set('calendar')"
+              (click)="setViewMode('calendar')"
               [class]="
                 'px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer ' +
                 (viewMode() === 'calendar'
@@ -114,8 +124,9 @@ type SortOrder = "asc" | "desc";
           <input
             type="text"
             placeholder="Search by patient name, doctor, reason, or MRN..."
+            aria-label="Search appointments by patient, doctor, reason, or medical record number"
             [(ngModel)]="searchTerm"
-            (ngModelChange)="onFilterChange()"
+            (ngModelChange)="onLocalFilterChange()"
             class="w-full pl-10 pr-9 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
         </div>
@@ -125,6 +136,7 @@ type SortOrder = "asc" | "desc";
           @if (!isPatient()) {
             <div>
               <select
+                aria-label="Filter appointments by doctor"
                 [(ngModel)]="selectedDoctorId"
                 (ngModelChange)="onFilterChange()"
                 class="px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
@@ -143,6 +155,7 @@ type SortOrder = "asc" | "desc";
           <div>
             <input
               type="date"
+              aria-label="Filter appointments by date"
               [(ngModel)]="selectedDate"
               (ngModelChange)="onFilterChange()"
               class="px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -151,8 +164,9 @@ type SortOrder = "asc" | "desc";
 
           <!-- Status filter tabs -->
           <select
+            aria-label="Filter appointments by status"
             [(ngModel)]="selectedStatusFilter"
-            (ngModelChange)="onFilterChange()"
+            (ngModelChange)="onLocalFilterChange()"
             class="px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
           >
             <option value="ALL">All Statuses</option>
@@ -161,9 +175,28 @@ type SortOrder = "asc" | "desc";
             <option value="InConsultation">In Consultation</option>
             <option value="Completed">Completed</option>
             <option value="Cancelled">Cancelled</option>
+            <option value="NoShow">No Show</option>
           </select>
         </div>
       </div>
+
+      @if (appointmentsError()) {
+        <div
+          role="alert"
+          class="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300"
+        >
+          <div class="flex items-center justify-between gap-3">
+            <span>{{ appointmentsError() }}</span>
+            <button
+              type="button"
+              (click)="refreshAppointments()"
+              class="font-semibold underline"
+            >
+              Retry
+            </button>
+          </div>
+        </div>
+      }
 
       <!-- Calendar View Section -->
       @if (viewMode() === "calendar") {
@@ -171,7 +204,7 @@ type SortOrder = "asc" | "desc";
           [appointments]="filteredAppointments()"
           [doctors]="doctors()"
           (selectAppointment)="selectedAppointment.set($event)"
-          (bookAppointment)="openBookingModal()"
+          (bookAppointment)="handleCalendarBooking($event)"
         ></app-appointment-calendar-view>
       }
 
@@ -255,7 +288,11 @@ type SortOrder = "asc" | "desc";
                     </td>
                   </tr>
                 }
-                @if (!isLoading() && paginatedAppointments().length === 0) {
+                @if (
+                  !isLoading() &&
+                  !appointmentsError() &&
+                  paginatedAppointments().length === 0
+                ) {
                   <tr>
                     <td colspan="5" class="py-12 text-center">
                       <app-empty-state
@@ -412,9 +449,9 @@ type SortOrder = "asc" | "desc";
           <app-pagination
             [currentPage]="currentPage()"
             [totalPages]="totalPages()"
-            [totalItems]="filteredAppointments().length"
+            [totalItems]="totalCount()"
             itemName="appointments"
-            (pageChange)="currentPage.set($event)"
+            (pageChange)="onPageChange($event)"
           ></app-pagination>
         </div>
       }
@@ -533,8 +570,10 @@ type SortOrder = "asc" | "desc";
       <!-- Booking Modal -->
       <app-booking-modal
         [isOpen]="isBookingModalOpen()"
-        (close)="isBookingModalOpen.set(false)"
-        (appointmentBooked)="fetchAppointments()"
+        [preselectedDoctorId]="preselectedDoctorId"
+        [preselectedDate]="preselectedDate"
+        (close)="closeBookingModal()"
+        (appointmentBooked)="refreshAppointments()"
       ></app-booking-modal>
     </div>
   `,
@@ -547,6 +586,10 @@ export class AppointmentListPageComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private destroyRef = inject(DestroyRef);
   private confirmDialogService = inject(ConfirmDialogService);
+  private readonly reloadAppointments$ = new Subject<void>();
+  private readonly filterAppointments$ = new Subject<void>();
+  private hasProcessedInitialRoute = false;
+  private requestedAppointmentId: string | null = null;
 
   readonly isPatient = this.authService.isPatient;
   readonly AppointmentStatus = AppointmentStatus;
@@ -562,58 +605,131 @@ export class AppointmentListPageComponent implements OnInit {
   readonly sortOrder = signal<SortOrder>("asc");
   readonly currentPage = signal(1);
   readonly pageSize = 10;
+  readonly totalPages = signal(0);
+  readonly totalCount = signal(0);
 
   readonly allAppointments = signal<AppointmentDto[]>([]);
+  readonly calendarAppointments = signal<AppointmentDto[]>([]);
   readonly doctors = signal<DoctorDto[]>([]);
   readonly isLoading = signal(false);
+  readonly appointmentsError = signal<string | null>(null);
 
   readonly isBookingModalOpen = signal(false);
   readonly selectedAppointment = signal<AppointmentDto | null>(null);
+  preselectedDoctorId?: number;
+  preselectedDate?: string;
 
   ngOnInit(): void {
+    this.reloadAppointments$
+      .pipe(
+        switchMap(() => {
+          this.isLoading.set(true);
+          this.appointmentsError.set(null);
+          return this.appointmentService
+            .getAppointmentsPage({
+              doctorId: this.selectedDoctorId,
+              date: this.selectedDate || undefined,
+              search: this.searchTerm.trim() || undefined,
+              status: this.selectedStatus(),
+              sortBy: this.sortField(),
+              sortOrder: this.sortOrder(),
+              page: this.currentPage(),
+              pageSize: this.pageSize,
+            })
+            .pipe(
+              catchError(() => {
+                this.appointmentsError.set(
+                  "Unable to load appointments. Please retry.",
+                );
+                return of(null);
+              }),
+              finalize(() => this.isLoading.set(false)),
+            );
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((response: PagedAppointmentsResponse | null) => {
+        if (response) {
+          this.allAppointments.set(response.items);
+          this.currentPage.set(response.page);
+          this.totalPages.set(response.totalPages);
+          this.totalCount.set(response.totalCount);
+          this.selectRequestedAppointment(response.items);
+        }
+      });
+
+    this.filterAppointments$
+      .pipe(debounceTime(250), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        if (this.viewMode() === "table") {
+          this.currentPage.set(1);
+          this.fetchAppointments();
+        }
+      });
+
     this.doctorService.getDoctors().subscribe((docs) => this.doctors.set(docs));
-    this.fetchAppointments();
 
     this.route.queryParams
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((params) => {
-        if (params["view"] === "calendar") {
-          this.viewMode.set("calendar");
+        const requestedView =
+          params["view"] === "calendar" ? "calendar" : "table";
+        if (!this.hasProcessedInitialRoute) {
+          this.hasProcessedInitialRoute = true;
+          this.viewMode.set(requestedView);
+          if (requestedView === "calendar") {
+            this.fetchCalendarAppointments();
+          } else {
+            this.fetchAppointments();
+          }
+        } else if (this.viewMode() !== requestedView) {
+          this.setViewMode(requestedView);
         }
         const aptId = params["appointmentId"];
-        if (aptId) {
-          const match = this.allAppointments().find(
-            (a) => String(a.appointmentId) === aptId,
-          );
-          if (match) this.selectedAppointment.set(match);
-        }
+        this.requestedAppointmentId = aptId ? String(aptId) : null;
+        this.selectRequestedAppointment(
+          this.viewMode() === "calendar"
+            ? this.calendarAppointments()
+            : this.allAppointments(),
+        );
       });
   }
 
   fetchAppointments(): void {
-    this.isLoading.set(true);
-    this.appointmentService
-      .getAppointments(
-        undefined,
-        this.selectedDoctorId,
-        this.selectedDate || undefined,
-      )
-      .subscribe({
-        next: (apts) => {
-          this.allAppointments.set(apts || []);
-          this.isLoading.set(false);
-        },
-        error: () => this.isLoading.set(false),
-      });
+    this.reloadAppointments$.next();
+  }
+
+  refreshAppointments(): void {
+    if (this.viewMode() === "calendar") {
+      this.fetchCalendarAppointments();
+    } else {
+      this.fetchAppointments();
+    }
   }
 
   onFilterChange(): void {
     this.currentPage.set(1);
-    this.fetchAppointments();
+    if (this.viewMode() === "calendar") {
+      this.fetchCalendarAppointments();
+    } else {
+      this.fetchAppointments();
+    }
+  }
+
+  onLocalFilterChange(): void {
+    this.currentPage.set(1);
+    if (this.viewMode() === "table") {
+      this.filterAppointments$.next();
+    }
   }
 
   readonly filteredAppointments = computed(() => {
-    let list = this.allAppointments();
+    let list =
+      this.viewMode() === "calendar"
+        ? this.calendarAppointments()
+        : this.allAppointments();
+    if (this.viewMode() === "table") return list;
+
     const query = this.searchTerm.toLowerCase().trim();
     const status = this.selectedStatusFilter;
 
@@ -621,14 +737,18 @@ export class AppointmentListPageComponent implements OnInit {
       list = list.filter(
         (a) =>
           (a.patientName || "").toLowerCase().includes(query) ||
+          (a.medicalRecordNumber || "").toLowerCase().includes(query) ||
           (a.doctorName || "").toLowerCase().includes(query) ||
           (a.reason || "").toLowerCase().includes(query),
       );
     }
 
     if (status !== "ALL") {
+      const selectedStatus = this.selectedStatus();
       list = list.filter(
-        (a) => String(a.status).toLowerCase() === status.toLowerCase(),
+        (a) =>
+          a.status === selectedStatus ||
+          a.statusName?.toLowerCase() === status.toLowerCase(),
       );
     }
 
@@ -637,26 +757,23 @@ export class AppointmentListPageComponent implements OnInit {
 
   readonly sortedAppointments = computed(() => {
     const list = [...this.filteredAppointments()];
+    if (this.viewMode() === "table") return list;
+
     const field = this.sortField();
     const order = this.sortOrder();
 
-    return list.sort((a: any, b: any) => {
-      const valA = a[field] ?? "";
-      const valB = b[field] ?? "";
-      if (valA < valB) return order === "asc" ? -1 : 1;
-      if (valA > valB) return order === "asc" ? 1 : -1;
-      return 0;
+    return list.sort((a, b) => {
+      const valueA = a[field];
+      const valueB = b[field];
+      const comparison =
+        typeof valueA === "number" && typeof valueB === "number"
+          ? valueA - valueB
+          : String(valueA ?? "").localeCompare(String(valueB ?? ""));
+      return order === "asc" ? comparison : -comparison;
     });
   });
 
-  readonly totalPages = computed(() =>
-    Math.ceil(this.sortedAppointments().length / this.pageSize),
-  );
-
-  readonly paginatedAppointments = computed(() => {
-    const start = (this.currentPage() - 1) * this.pageSize;
-    return this.sortedAppointments().slice(start, start + this.pageSize);
-  });
+  readonly paginatedAppointments = computed(() => this.sortedAppointments());
 
   handleSort(field: SortField): void {
     if (this.sortField() === field) {
@@ -665,6 +782,74 @@ export class AppointmentListPageComponent implements OnInit {
       this.sortField.set(field);
       this.sortOrder.set("asc");
     }
+    this.currentPage.set(1);
+    if (this.viewMode() === "table") this.fetchAppointments();
+  }
+
+  onPageChange(page: number): void {
+    this.currentPage.set(page);
+    this.fetchAppointments();
+  }
+
+  setViewMode(mode: "table" | "calendar"): void {
+    if (this.viewMode() === mode) return;
+    this.viewMode.set(mode);
+    if (mode === "calendar") {
+      this.fetchCalendarAppointments();
+    } else {
+      this.fetchAppointments();
+    }
+  }
+
+  private fetchCalendarAppointments(): void {
+    this.isLoading.set(true);
+    this.appointmentsError.set(null);
+    this.appointmentService
+      .getAppointments(
+        undefined,
+        this.selectedDoctorId,
+        this.selectedDate || undefined,
+      )
+      .pipe(
+        catchError(() => {
+          this.appointmentsError.set(
+            "Unable to load appointments. Please retry.",
+          );
+          return of(null);
+        }),
+        finalize(() => this.isLoading.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((appointments) => {
+        if (appointments) {
+          this.calendarAppointments.set(appointments);
+          this.selectRequestedAppointment(appointments);
+        }
+      });
+  }
+
+  private selectRequestedAppointment(appointments: AppointmentDto[]): void {
+    if (!this.requestedAppointmentId) return;
+    const appointment = appointments.find(
+      (item) => String(item.appointmentId) === this.requestedAppointmentId,
+    );
+    if (appointment) {
+      this.selectedAppointment.set(appointment);
+      this.requestedAppointmentId = null;
+    }
+  }
+
+  private selectedStatus(): AppointmentStatus | undefined {
+    const statuses: Record<string, AppointmentStatus> = {
+      Pending: AppointmentStatus.Pending,
+      Confirmed: AppointmentStatus.Confirmed,
+      CheckedIn: AppointmentStatus.CheckedIn,
+      InConsultation: AppointmentStatus.InConsultation,
+      Completed: AppointmentStatus.Completed,
+      Cancelled: AppointmentStatus.Cancelled,
+      NoShow: AppointmentStatus.NoShow,
+    };
+    return statuses[this.selectedStatusFilter];
   }
 
   formatDate(date?: string): string {
@@ -696,15 +881,29 @@ export class AppointmentListPageComponent implements OnInit {
     this.appointmentService
       .updateAppointmentStatus(appointmentId, status)
       .subscribe({
-        next: () => this.fetchAppointments(),
+        next: () => this.refreshAppointments(),
       });
   }
 
   openBookingModal(): void {
+    this.preselectedDoctorId = undefined;
+    this.preselectedDate = undefined;
     this.isBookingModalOpen.set(true);
   }
 
-  isConfirmed(status: any): boolean {
+  handleCalendarBooking(request: AppointmentBookingRequest): void {
+    this.preselectedDoctorId = request.doctorId;
+    this.preselectedDate = request.date;
+    this.isBookingModalOpen.set(true);
+  }
+
+  closeBookingModal(): void {
+    this.isBookingModalOpen.set(false);
+    this.preselectedDoctorId = undefined;
+    this.preselectedDate = undefined;
+  }
+
+  isConfirmed(status: AppointmentStatus | string | number): boolean {
     return (
       status === AppointmentStatus.Confirmed ||
       status === 10 ||
@@ -712,7 +911,7 @@ export class AppointmentListPageComponent implements OnInit {
     );
   }
 
-  isCheckedIn(status: any): boolean {
+  isCheckedIn(status: AppointmentStatus | string | number): boolean {
     return (
       status === AppointmentStatus.CheckedIn ||
       status === 20 ||
@@ -720,7 +919,7 @@ export class AppointmentListPageComponent implements OnInit {
     );
   }
 
-  isInConsultation(status: any): boolean {
+  isInConsultation(status: AppointmentStatus | string | number): boolean {
     return (
       status === AppointmentStatus.InConsultation ||
       status === 30 ||
@@ -728,7 +927,7 @@ export class AppointmentListPageComponent implements OnInit {
     );
   }
 
-  isCompleted(status: any): boolean {
+  isCompleted(status: AppointmentStatus | string | number): boolean {
     return (
       status === AppointmentStatus.Completed ||
       status === 40 ||
@@ -736,7 +935,7 @@ export class AppointmentListPageComponent implements OnInit {
     );
   }
 
-  isCancelled(status: any): boolean {
+  isCancelled(status: AppointmentStatus | string | number): boolean {
     return (
       status === AppointmentStatus.Cancelled ||
       status === 50 ||

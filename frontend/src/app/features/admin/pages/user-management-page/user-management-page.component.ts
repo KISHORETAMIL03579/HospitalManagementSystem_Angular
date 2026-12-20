@@ -2,6 +2,7 @@ import { Component, OnInit, inject, signal, computed } from "@angular/core";
 
 import { FormsModule } from "@angular/forms";
 import { AuthService } from "@core/services/auth.service";
+import { AdminUserService } from "@core/services/admin-user.service";
 import {
   AdminUserDto,
   RoleDto,
@@ -408,6 +409,7 @@ import { formatDateByPattern } from "@core/utils/date-utils";
 })
 export class UserManagementPageComponent implements OnInit {
   private authService = inject(AuthService);
+  private adminUserService = inject(AdminUserService);
   private confirmDialogService = inject(ConfirmDialogService);
 
   readonly users = signal<AdminUserDto[]>([]);
@@ -442,7 +444,7 @@ export class UserManagementPageComponent implements OnInit {
 
   fetchUsers(): void {
     this.loading.set(true);
-    this.authService.getAdminUsers().subscribe({
+    this.adminUserService.getAdminUsers().subscribe({
       next: (data: AdminUserDto[]) => {
         this.users.set(data || []);
         this.loading.set(false);
@@ -499,7 +501,7 @@ export class UserManagementPageComponent implements OnInit {
 
     if (!confirmed) return;
 
-    this.authService.toggleUserStatus(u.userId, willBeActive).subscribe({
+    this.adminUserService.toggleUserStatus(u.userId, willBeActive).subscribe({
       next: () => {
         this.feedback.set({
           type: "success",
@@ -525,7 +527,7 @@ export class UserManagementPageComponent implements OnInit {
     const user = this.roleModalUser();
     if (!user) return;
 
-    this.authService
+    this.adminUserService
       .changeUserRole(user.userId, this.newSelectedRoleId)
       .subscribe({
         next: () => {

@@ -1,7 +1,7 @@
 import { Component, OnInit, inject, signal, computed } from "@angular/core";
 import { RouterModule } from "@angular/router";
-import { AuthService } from "@core/services/auth.service";
 import { AuditService } from "@core/services/audit.service";
+import { StaffRegistrationService } from "@core/services/staff-registration.service";
 import {
   StaffRegistrationRequest,
   isPendingStatus,
@@ -307,7 +307,7 @@ import { IconComponent } from "@shared/components/icon/icon.component";
   `,
 })
 export class AdminDashboardPageComponent implements OnInit {
-  private authService = inject(AuthService);
+  private staffRegistrationService = inject(StaffRegistrationService);
   private auditService = inject(AuditService);
 
   readonly staffRequests = signal<StaffRegistrationRequest[]>([]);
@@ -334,7 +334,7 @@ export class AdminDashboardPageComponent implements OnInit {
 
   fetchStaffRequests(): void {
     this.isRefreshing.set(true);
-    this.authService.getStaffRequests().subscribe({
+    this.staffRegistrationService.getStaffRequests().subscribe({
       next: (requests) => {
         this.staffRequests.set(requests);
         this.lastRefreshed.set(new Date());

@@ -91,4 +91,65 @@ public class AppointmentServiceTests
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _appointmentService.CreateAppointmentAsync(request, TestContext.Current.CancellationToken));
         Assert.Contains("already booked", ex.Message);
     }
+
+    [Fact]
+    public async Task GetAppointmentsPageAsync_ClampsPagingAndMapsResults()
+    {
+        var appointments = (IReadOnlyList<Appointment>)
+        [
+            new Appointment
+            {
+                AppointmentId = 12,
+                AppointmentDate = DateTime.Today,
+                TimeSlot = TimeSpan.FromHours(9),
+                Status = AppointmentStatus.Confirmed,
+                Patient = new Patient
+                {
+                    PatientId = 3,
+                    FirstName = "Alice",
+                    LastName = "Smith",
+                    MedicalRecordNumber = "MRN-003"
+                },
+                Doctor = new Doctor
+                {
+                    DoctorId = 5,
+                    FirstName = "Taylor",
+                    LastName = "Jones",
+                    Specialization = "Cardiology"
+                }
+            }
+        ];
+
+        _repositoryMock
+            .Setup(r => r.GetPagedFilteredAsync(
+                null,
+                null,
+                null,
+                "Alice",
+                AppointmentStatus.Confirmed,
+                "patientname",
+                true,
+                1,
+                100,
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync((appointments, 205));
+
+        var result = await _appointmentService.GetAppointmentsPageAsync(
+            null,
+            null,
+            null,
+            "Alice",
+            AppointmentStatus.Confirmed,
+            "patientName",
+            true,
+            0,
+            500,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, result.Page);
+        Assert.Equal(100, result.PageSize);
+        Assert.Equal(205, result.TotalCount);
+        Assert.Equal(3, result.TotalPages);
+        Assert.Equal("Alice Smith", Assert.Single(result.Items).PatientName);
+    }
 }

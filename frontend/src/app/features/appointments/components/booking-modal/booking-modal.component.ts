@@ -8,7 +8,18 @@ import {
   SimpleChanges,
   inject,
   signal,
+  DestroyRef,
 } from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import {
+  catchError,
+  debounceTime,
+  distinctUntilChanged,
+  finalize,
+  of,
+  Subject,
+  switchMap,
+} from "rxjs";
 
 import { FormsModule } from "@angular/forms";
 import { DoctorService } from "@core/services/doctor.service";
@@ -16,7 +27,7 @@ import { PatientService } from "@core/services/patient.service";
 import { AppointmentService } from "@core/services/appointment.service";
 import { AuthService } from "@core/services/auth.service";
 import { DoctorDto, TimeSlotDto } from "@core/models/doctor.models";
-import { PatientDto } from "@core/models/patient.models";
+import { PatientDto, PatientListResponse } from "@core/models/patient.models";
 import { IconComponent } from "@shared/components/icon/icon.component";
 import { formatCurrency } from "@core/utils/format-utils";
 
@@ -30,6 +41,9 @@ import { formatCurrency } from "@core/utils/format-utils";
         class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
       >
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="booking-modal-title"
           class="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-5"
         >
           <!-- Modal Header -->
@@ -43,7 +57,10 @@ import { formatCurrency } from "@core/utils/format-utils";
                 <app-icon name="calendar" [size]="20"></app-icon>
               </div>
               <div>
-                <h3 class="font-bold text-slate-900 dark:text-white text-base">
+                <h3
+                  id="booking-modal-title"
+                  class="font-bold text-slate-900 dark:text-white text-base"
+                >
                   Book Consultation
                 </h3>
                 <p class="text-xs text-slate-500 dark:text-slate-400">
@@ -93,6 +110,24 @@ import { formatCurrency } from "@core/utils/format-utils";
             @if (isStaff()) {
               <div>
                 <label
+                  for="booking-patient-search"
+                  class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                >
+                  Search patients
+                </label>
+                <input
+                  id="booking-patient-search"
+                  type="search"
+                  [(ngModel)]="patientSearchTerm"
+                  (ngModelChange)="onPatientSearchChanged()"
+                  name="patientSearchTerm"
+                  autocomplete="off"
+                  placeholder="Name or MRN"
+                  aria-label="Search patients by name or medical record number"
+                  class="mb-2 w-full px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+                <label
+                  for="booking-patient"
                   class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
                 >
                   Patient
@@ -103,23 +138,66 @@ import { formatCurrency } from "@core/utils/format-utils";
                   >
                 </label>
                 <select
+                  id="booking-patient"
                   required
                   [(ngModel)]="patientId"
                   name="patientId"
                   class="w-full px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
                 >
                   <option [ngValue]="0" disabled>Select patient...</option>
-                  @for (p of patients(); track p) {
+                  @for (p of patients(); track p.patientId) {
                     <option [ngValue]="p.patientId">
                       {{ p.fullName }} (MRN: {{ p.medicalRecordNumber }})
                     </option>
                   }
                 </select>
+                <div
+                  class="mt-2 flex items-center justify-between gap-2 text-xs"
+                >
+                  @if (patientSearchError()) {
+                    <span role="alert" class="text-rose-600">{{
+                      patientSearchError()
+                    }}</span>
+                  } @else if (isLoadingPatients()) {
+                    <span aria-live="polite" class="text-slate-500"
+                      >Searching patients...</span
+                    >
+                  } @else {
+                    <span class="text-slate-500"
+                      >Page {{ patientPage() }} of
+                      {{ patientTotalPages() || 1 }}</span
+                    >
+                  }
+                  <div class="flex gap-2">
+                    <button
+                      type="button"
+                      (click)="changePatientPage(-1)"
+                      [disabled]="isLoadingPatients() || patientPage() <= 1"
+                      aria-label="Previous patient page"
+                      class="rounded border px-2 py-1 disabled:opacity-50"
+                    >
+                      Previous
+                    </button>
+                    <button
+                      type="button"
+                      (click)="changePatientPage(1)"
+                      [disabled]="
+                        isLoadingPatients() ||
+                        patientPage() >= patientTotalPages()
+                      "
+                      aria-label="Next patient page"
+                      class="rounded border px-2 py-1 disabled:opacity-50"
+                    >
+                      Next
+                    </button>
+                  </div>
+                </div>
               </div>
             }
             <!-- Doctor Selector -->
             <div>
               <label
+                for="booking-doctor"
                 class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
               >
                 Consulting Doctor
@@ -128,6 +206,7 @@ import { formatCurrency } from "@core/utils/format-utils";
                 >
               </label>
               <select
+                id="booking-doctor"
                 required
                 [(ngModel)]="doctorId"
                 (ngModelChange)="onDoctorOrDateChange()"
@@ -148,6 +227,7 @@ import { formatCurrency } from "@core/utils/format-utils";
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label
+                  for="booking-date"
                   class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
                 >
                   Appointment Date
@@ -158,6 +238,7 @@ import { formatCurrency } from "@core/utils/format-utils";
                   >
                 </label>
                 <input
+                  id="booking-date"
                   type="date"
                   required
                   [min]="minDate"
@@ -169,6 +250,7 @@ import { formatCurrency } from "@core/utils/format-utils";
               </div>
               <div>
                 <label
+                  for="booking-time-slot"
                   class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
                 >
                   Time Slot
@@ -185,6 +267,7 @@ import { formatCurrency } from "@core/utils/format-utils";
                 }
                 @if (!isLoadingSlots()) {
                   <select
+                    id="booking-time-slot"
                     required
                     [(ngModel)]="timeSlot"
                     name="timeSlot"
@@ -210,11 +293,13 @@ import { formatCurrency } from "@core/utils/format-utils";
             <!-- Reason Field -->
             <div>
               <label
+                for="booking-reason"
                 class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
               >
                 Reason for Consultation
               </label>
               <input
+                id="booking-reason"
                 type="text"
                 placeholder="e.g. Regular Follow-up, Chest Discomfort, Lab Report Review"
                 [(ngModel)]="reason"
@@ -225,11 +310,13 @@ import { formatCurrency } from "@core/utils/format-utils";
             <!-- Notes Field -->
             <div>
               <label
+                for="booking-notes"
                 class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
               >
                 Clinical Notes / Symptoms
               </label>
               <textarea
+                id="booking-notes"
                 rows="2"
                 placeholder="Additional notes for the specialist..."
                 [(ngModel)]="notes"
@@ -274,6 +361,11 @@ export class BookingModalComponent implements OnInit, OnChanges {
   private patientService = inject(PatientService);
   private appointmentService = inject(AppointmentService);
   private authService = inject(AuthService);
+  private destroyRef = inject(DestroyRef);
+  private readonly patientSearch$ = new Subject<{
+    search: string;
+    page: number;
+  }>();
 
   @Input() isOpen = false;
   @Input() preselectedPatientId?: number;
@@ -293,9 +385,15 @@ export class BookingModalComponent implements OnInit, OnChanges {
   timeSlot = "09:00";
   reason = "";
   notes = "";
+  patientSearchTerm = "";
+  private readonly patientPageSize = 10;
 
   readonly doctors = signal<DoctorDto[]>([]);
   readonly patients = signal<PatientDto[]>([]);
+  readonly patientPage = signal(1);
+  readonly patientTotalPages = signal(0);
+  readonly isLoadingPatients = signal(false);
+  readonly patientSearchError = signal<string | null>(null);
   readonly availableSlots = signal<TimeSlotDto[]>([]);
   readonly isLoadingSlots = signal(false);
   readonly isBooking = signal(false);
@@ -305,28 +403,101 @@ export class BookingModalComponent implements OnInit, OnChanges {
   ngOnInit(): void {
     this.doctorService.getDoctors().subscribe((docs) => this.doctors.set(docs));
     if (this.isStaff()) {
-      this.patientService
-        .getPatients("", 1, 100)
-        .subscribe((res) => this.patients.set(res.items));
+      this.patientSearch$
+        .pipe(
+          debounceTime(250),
+          distinctUntilChanged(
+            (previous, current) =>
+              previous.search === current.search &&
+              previous.page === current.page,
+          ),
+          switchMap(({ search, page }) => {
+            this.isLoadingPatients.set(true);
+            this.patientSearchError.set(null);
+            return this.patientService
+              .getPatients(search, page, this.patientPageSize)
+              .pipe(
+                catchError(() => {
+                  this.patientSearchError.set(
+                    "Unable to search patients. Please try again.",
+                  );
+                  return of(null);
+                }),
+                finalize(() => this.isLoadingPatients.set(false)),
+              );
+          }),
+          takeUntilDestroyed(this.destroyRef),
+        )
+        .subscribe((response: PatientListResponse | null) => {
+          if (!response) return;
+          this.patients.set(response.items);
+          this.patientPage.set(response.page);
+          this.patientTotalPages.set(response.totalPages);
+        });
+      this.patientSearch$.next({ search: "", page: 1 });
     }
   }
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes["preselectedPatientId"] && this.preselectedPatientId) {
-      this.patientId = this.preselectedPatientId;
+    if (changes["preselectedPatientId"]) {
+      this.patientId = this.preselectedPatientId ?? 0;
     }
-    if (changes["preselectedDoctorId"] && this.preselectedDoctorId) {
-      this.doctorId = this.preselectedDoctorId;
+    if (changes["preselectedDoctorId"]) {
+      this.doctorId = this.preselectedDoctorId ?? 0;
     }
-    if (changes["preselectedDate"] && this.preselectedDate) {
-      this.appointmentDate = this.preselectedDate;
+    if (changes["preselectedDate"]) {
+      this.appointmentDate =
+        this.preselectedDate ?? new Date().toISOString().split("T")[0];
     }
-    if (changes["preselectedTimeSlot"] && this.preselectedTimeSlot) {
-      this.timeSlot = this.preselectedTimeSlot.substring(0, 5);
+    if (changes["preselectedTimeSlot"]) {
+      this.timeSlot = this.preselectedTimeSlot?.substring(0, 5) ?? "09:00";
     }
-    if (changes["isOpen"] && this.isOpen && this.doctorId > 0) {
-      this.fetchAvailability();
+    if (changes["isOpen"]) {
+      if (this.isOpen) {
+        this.patientId = this.preselectedPatientId ?? 0;
+        this.doctorId = this.preselectedDoctorId ?? 0;
+        this.appointmentDate =
+          this.preselectedDate ?? new Date().toISOString().split("T")[0];
+        this.timeSlot = this.preselectedTimeSlot?.substring(0, 5) ?? "09:00";
+        this.reason = "";
+        this.notes = "";
+        this.errorMessage.set(null);
+        this.isSuccess.set(false);
+        if (this.doctorId > 0) this.fetchAvailability();
+      } else {
+        this.resetForm();
+      }
     }
+  }
+
+  onPatientSearchChanged(): void {
+    this.patientPage.set(1);
+    this.patientSearch$.next({
+      search: this.patientSearchTerm.trim(),
+      page: 1,
+    });
+  }
+
+  changePatientPage(offset: number): void {
+    const nextPage = this.patientPage() + offset;
+    if (nextPage < 1 || nextPage > this.patientTotalPages()) return;
+    this.patientPage.set(nextPage);
+    this.patientSearch$.next({
+      search: this.patientSearchTerm.trim(),
+      page: nextPage,
+    });
+  }
+
+  private resetForm(): void {
+    this.patientId = 0;
+    this.doctorId = 0;
+    this.appointmentDate = new Date().toISOString().split("T")[0];
+    this.timeSlot = "09:00";
+    this.reason = "";
+    this.notes = "";
+    this.availableSlots.set([]);
+    this.errorMessage.set(null);
+    this.isSuccess.set(false);
   }
 
   onDoctorOrDateChange(): void {

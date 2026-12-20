@@ -54,6 +54,96 @@ public class AppointmentRepository : IAppointmentRepository
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<(IReadOnlyList<Appointment> Items, int TotalCount)> GetPagedFilteredAsync(
+        int? patientId,
+        int? doctorId,
+        DateTime? date,
+        string? search,
+        AppointmentStatus? status,
+        string sortBy,
+        bool descending,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default)
+    {
+        var query = _context.Appointments
+            .Include(a => a.Patient)
+            .Include(a => a.Doctor)
+                .ThenInclude(d => d.Department)
+            .AsNoTracking()
+            .Where(a => a.IsActive);
+
+        if (patientId.HasValue)
+        {
+            query = query.Where(a => a.PatientId == patientId.Value);
+        }
+
+        if (doctorId.HasValue)
+        {
+            query = query.Where(a => a.DoctorId == doctorId.Value);
+        }
+
+        if (date.HasValue)
+        {
+            query = query.Where(a => a.AppointmentDate.Date == date.Value.Date);
+        }
+
+        if (status.HasValue)
+        {
+            query = query.Where(a => a.Status == status.Value);
+        }
+
+        var normalizedSearch = search?.Trim().ToLowerInvariant();
+        if (!string.IsNullOrEmpty(normalizedSearch))
+        {
+            query = query.Where(a =>
+                (a.Patient.FirstName + " " + a.Patient.LastName)
+                    .ToLower()
+                    .Contains(normalizedSearch) ||
+                a.Patient.FirstName.ToLower().Contains(normalizedSearch) ||
+                a.Patient.LastName.ToLower().Contains(normalizedSearch) ||
+                a.Patient.MedicalRecordNumber.ToLower().Contains(normalizedSearch) ||
+                (a.Doctor.FirstName + " " + a.Doctor.LastName)
+                    .ToLower()
+                    .Contains(normalizedSearch) ||
+                a.Doctor.FirstName.ToLower().Contains(normalizedSearch) ||
+                a.Doctor.LastName.ToLower().Contains(normalizedSearch) ||
+                a.Reason.ToLower().Contains(normalizedSearch));
+        }
+
+        var totalCount = await query.CountAsync(cancellationToken);
+        var orderedQuery = (sortBy, descending) switch
+        {
+            ("patientname", false) => query
+                .OrderBy(a => a.Patient.LastName)
+                .ThenBy(a => a.Patient.FirstName),
+            ("patientname", true) => query
+                .OrderByDescending(a => a.Patient.LastName)
+                .ThenByDescending(a => a.Patient.FirstName),
+            ("doctorname", false) => query
+                .OrderBy(a => a.Doctor.LastName)
+                .ThenBy(a => a.Doctor.FirstName),
+            ("doctorname", true) => query
+                .OrderByDescending(a => a.Doctor.LastName)
+                .ThenByDescending(a => a.Doctor.FirstName),
+            ("status", false) => query.OrderBy(a => a.Status),
+            ("status", true) => query.OrderByDescending(a => a.Status),
+            ("appointmentdate", false) => query.OrderBy(a => a.AppointmentDate),
+            ("appointmentdate", true) => query.OrderByDescending(a => a.AppointmentDate),
+            _ => query.OrderByDescending(a => a.AppointmentDate)
+        };
+
+        var skip = (int)Math.Min(((long)page - 1) * pageSize, int.MaxValue);
+        var items = await orderedQuery
+            .ThenBy(a => a.TimeSlot)
+            .ThenBy(a => a.AppointmentId)
+            .Skip(skip)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        return (items, totalCount);
+    }
+
     public async Task<IEnumerable<Appointment>> GetForUserAsync(int userId, CancellationToken cancellationToken = default)
     {
         var user = await _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.UserId == userId, cancellationToken);

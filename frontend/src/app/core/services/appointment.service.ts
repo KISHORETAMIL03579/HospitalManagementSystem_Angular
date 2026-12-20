@@ -3,8 +3,10 @@ import { HttpClient, HttpParams } from "@angular/common/http";
 import { Observable } from "rxjs";
 import {
   AppointmentDto,
+  AppointmentPageQuery,
   AppointmentStatus,
   CreateAppointmentRequest,
+  PagedAppointmentsResponse,
   UpdateAppointmentStatusRequest,
 } from "../models/appointment.models";
 
@@ -30,6 +32,33 @@ export class AppointmentService {
     return this.http.get<AppointmentDto[]>(`${this.baseUrl}/appointments`, {
       params,
     });
+  }
+
+  getAppointmentsPage(
+    query: AppointmentPageQuery,
+  ): Observable<PagedAppointmentsResponse> {
+    let params = new HttpParams()
+      .set("page", query.page.toString())
+      .set("pageSize", query.pageSize.toString());
+
+    if (query.patientId !== undefined) {
+      params = params.set("patientId", query.patientId.toString());
+    }
+    if (query.doctorId !== undefined) {
+      params = params.set("doctorId", query.doctorId.toString());
+    }
+    if (query.date) params = params.set("date", query.date);
+    if (query.search) params = params.set("search", query.search);
+    if (query.status !== undefined) {
+      params = params.set("status", query.status.toString());
+    }
+    if (query.sortBy) params = params.set("sortBy", query.sortBy);
+    if (query.sortOrder) params = params.set("sortOrder", query.sortOrder);
+
+    return this.http.get<PagedAppointmentsResponse>(
+      `${this.baseUrl}/appointments/paged`,
+      { params },
+    );
   }
 
   getAppointmentById(id: number): Observable<AppointmentDto> {

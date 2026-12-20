@@ -23,6 +23,49 @@ public class AppointmentService : IAppointmentService
         return appointments.Select(MapToDto);
     }
 
+    public async Task<PagedAppointmentsResponse> GetAppointmentsPageAsync(
+        int? patientId,
+        int? doctorId,
+        DateTime? date,
+        string? search,
+        AppointmentStatus? status,
+        string sortBy,
+        bool descending,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default)
+    {
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+        sortBy = sortBy.Trim().ToLowerInvariant() switch
+        {
+            "patientname" => "patientname",
+            "doctorname" => "doctorname",
+            "status" => "status",
+            _ => "appointmentdate"
+        };
+
+        var (items, totalCount) = await _appointmentRepository.GetPagedFilteredAsync(
+            patientId,
+            doctorId,
+            date,
+            search,
+            status,
+            sortBy,
+            descending,
+            page,
+            pageSize,
+            cancellationToken);
+
+        return new PagedAppointmentsResponse
+        {
+            Items = items.Select(MapToDto).ToArray(),
+            Page = page,
+            PageSize = pageSize,
+            TotalCount = totalCount
+        };
+    }
+
     public async Task<IEnumerable<AppointmentDto>> GetAppointmentsForUserAsync(int userId, CancellationToken cancellationToken = default)
     {
         var appointments = await _appointmentRepository.GetForUserAsync(userId, cancellationToken);

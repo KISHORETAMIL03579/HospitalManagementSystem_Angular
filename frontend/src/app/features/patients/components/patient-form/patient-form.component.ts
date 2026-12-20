@@ -76,6 +76,7 @@ import { PhoneNumberInputComponent } from "@shared/components/phone-input/phone-
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label
+                for="patient-first-name"
                 class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
               >
                 First Name
@@ -84,6 +85,7 @@ import { PhoneNumberInputComponent } from "@shared/components/phone-input/phone-
                 >
               </label>
               <input
+                id="patient-first-name"
                 type="text"
                 required
                 placeholder="e.g. John"
@@ -95,6 +97,7 @@ import { PhoneNumberInputComponent } from "@shared/components/phone-input/phone-
 
             <div>
               <label
+                for="patient-last-name"
                 class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
               >
                 Last Name
@@ -103,6 +106,7 @@ import { PhoneNumberInputComponent } from "@shared/components/phone-input/phone-
                 >
               </label>
               <input
+                id="patient-last-name"
                 type="text"
                 required
                 placeholder="e.g. Doe"
@@ -114,6 +118,7 @@ import { PhoneNumberInputComponent } from "@shared/components/phone-input/phone-
 
             <div>
               <label
+                for="patient-date-of-birth"
                 class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
               >
                 Date of Birth
@@ -122,6 +127,7 @@ import { PhoneNumberInputComponent } from "@shared/components/phone-input/phone-
                 >
               </label>
               <input
+                id="patient-date-of-birth"
                 type="date"
                 required
                 [(ngModel)]="formData.dateOfBirth"
@@ -132,6 +138,7 @@ import { PhoneNumberInputComponent } from "@shared/components/phone-input/phone-
 
             <div>
               <label
+                for="patient-gender"
                 class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
               >
                 Gender
@@ -140,6 +147,7 @@ import { PhoneNumberInputComponent } from "@shared/components/phone-input/phone-
                 >
               </label>
               <select
+                id="patient-gender"
                 [(ngModel)]="formData.gender"
                 name="gender"
                 class="w-full px-3.5 py-2 border border-slate-300 dark:border-slate-700 rounded-lg text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer"
@@ -152,11 +160,13 @@ import { PhoneNumberInputComponent } from "@shared/components/phone-input/phone-
 
             <div>
               <label
+                for="patient-blood-group"
                 class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
               >
                 Blood Group
               </label>
               <select
+                id="patient-blood-group"
                 [(ngModel)]="formData.bloodGroup"
                 name="bloodGroup"
                 class="w-full px-3.5 py-2 border border-slate-300 dark:border-slate-700 rounded-lg text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer"
@@ -183,11 +193,13 @@ import { PhoneNumberInputComponent } from "@shared/components/phone-input/phone-
 
             <div class="md:col-span-2">
               <label
+                for="patient-email"
                 class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
               >
                 Email Address
               </label>
               <input
+                id="patient-email"
                 type="email"
                 placeholder="john.doe@example.com"
                 [(ngModel)]="formData.email"
@@ -198,11 +210,13 @@ import { PhoneNumberInputComponent } from "@shared/components/phone-input/phone-
 
             <div class="md:col-span-2">
               <label
+                for="patient-address"
                 class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
               >
                 Residential Address
               </label>
               <input
+                id="patient-address"
                 type="text"
                 placeholder="123 Healthcare Blvd, Medical City"
                 [(ngModel)]="formData.address"
@@ -223,11 +237,13 @@ import { PhoneNumberInputComponent } from "@shared/components/phone-input/phone-
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label
+                for="patient-emergency-contact-name"
                 class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
               >
                 Emergency Contact Name
               </label>
               <input
+                id="patient-emergency-contact-name"
                 type="text"
                 placeholder="e.g. Jane Doe (Spouse)"
                 [(ngModel)]="formData.emergencyContactName"
@@ -253,7 +269,13 @@ import { PhoneNumberInputComponent } from "@shared/components/phone-input/phone-
           >
             Clinical History & Known Conditions
           </h3>
+          <label
+            for="patient-medical-history"
+            class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300"
+            >Medical history</label
+          >
           <textarea
+            id="patient-medical-history"
             rows="3"
             placeholder="Chronic conditions, allergies, or past medical notes..."
             [(ngModel)]="formData.medicalHistory"

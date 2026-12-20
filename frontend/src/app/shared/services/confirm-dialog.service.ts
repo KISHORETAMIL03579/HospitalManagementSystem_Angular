@@ -40,8 +40,7 @@ export class ConfirmDialogService {
       this.appRef.attachView(componentRef.hostView);
 
       // Append DOM element to body
-      const domElem = (componentRef.hostView as any)
-        .rootNodes[0] as HTMLElement;
+      const domElem = componentRef.location.nativeElement as HTMLElement;
       document.body.appendChild(domElem);
 
       const cleanup = () => {

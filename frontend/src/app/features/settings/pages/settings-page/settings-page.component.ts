@@ -2,7 +2,7 @@ import { Component, OnInit, inject, signal, computed } from "@angular/core";
 
 import { FormsModule } from "@angular/forms";
 import { AuthService } from "@core/services/auth.service";
-import { SettingsService } from "@core/services/settings.service";
+import { AppSettings, SettingsService } from "@core/services/settings.service";
 import { formatRoleDisplay } from "@core/models/auth.models";
 import {
   getAllAvailableTimezones,
@@ -974,7 +974,10 @@ export class SettingsPageComponent implements OnInit {
     this.settingsService.updateSetting("densityMode", mode);
   }
 
-  updateSetting(key: any, val: any): void {
+  updateSetting<K extends keyof AppSettings>(
+    key: K,
+    val: AppSettings[K],
+  ): void {
     this.settingsService.updateSetting(key, val);
   }
 
