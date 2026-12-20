@@ -6,6 +6,7 @@ import { AuthService } from "@core/services/auth.service";
 import {
   DoctorDirectoryItemDto,
   DepartmentDto,
+  DoctorDto,
   TimeSlotDto,
 } from "@core/models/doctor.models";
 import { formatCurrency } from "@core/utils/format-utils";
@@ -303,9 +304,9 @@ export class DoctorListPageComponent implements OnInit {
   readonly selectedDoctorForDetails = signal<DoctorDirectoryItemDto | null>(
     null,
   );
-  readonly selectedDoctorForSchedule = signal<DoctorDirectoryItemDto | null>(
-    null,
-  );
+  readonly selectedDoctorForSchedule = signal<
+    DoctorDto | DoctorDirectoryItemDto | null
+  >(null);
 
   bookingModalState = {
     isOpen: false,
@@ -371,13 +372,13 @@ export class DoctorListPageComponent implements OnInit {
     };
   }
 
-  onOpenScheduleFromDetails(doc: any): void {
+  onOpenScheduleFromDetails(doc: DoctorDto | DoctorDirectoryItemDto): void {
     this.selectedDoctorForDetails.set(null);
     this.selectedDoctorForSchedule.set(doc);
   }
 
   onBookFromDetails(e: {
-    doctor: any;
+    doctor: DoctorDto | DoctorDirectoryItemDto;
     slot?: TimeSlotDto;
     date?: string;
   }): void {

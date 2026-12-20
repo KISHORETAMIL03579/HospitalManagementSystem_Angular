@@ -1,20 +1,27 @@
-import { Component, OnInit, inject, signal } from "@angular/core";
+import {
+  Component,
+  DestroyRef,
+  HostListener,
+  OnInit,
+  inject,
+  signal,
+} from "@angular/core";
 
 import { FormsModule } from "@angular/forms";
-import { RouterModule } from "@angular/router";
+import { ActivatedRoute, RouterModule } from "@angular/router";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { AppointmentService } from "@core/services/appointment.service";
 import { DoctorService } from "@core/services/doctor.service";
 import { AuthService } from "@core/services/auth.service";
-import { SettingsService } from "@core/services/settings.service";
 import {
+  AppointmentCalendarRange,
   AppointmentDto,
   AppointmentStatus,
 } from "@core/models/appointment.models";
 import { DoctorDto } from "@core/models/doctor.models";
-import { formatDateByPattern, formatTimeSlot } from "@core/utils/date-utils";
-import { StatusBadgeComponent } from "@shared/components/status-badge/status-badge.component";
 import { IconComponent } from "@shared/components/icon/icon.component";
 import { BookingModalComponent } from "@features/appointments/components/booking-modal/booking-modal.component";
+import { AppointmentDetailsComponent } from "@features/appointments/components/appointment-details/appointment-details.component";
 import { AppointmentCalendarViewComponent } from "@features/appointments/components/appointment-calendar-view/appointment-calendar-view.component";
 
 @Component({
@@ -23,17 +30,36 @@ import { AppointmentCalendarViewComponent } from "@features/appointments/compone
   imports: [
     FormsModule,
     RouterModule,
-    StatusBadgeComponent,
     IconComponent,
     BookingModalComponent,
+    AppointmentDetailsComponent,
     AppointmentCalendarViewComponent,
   ],
   template: `
     <div class="space-y-4">
+      @if (appointmentsError()) {
+        <div
+          role="alert"
+          class="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300"
+        >
+          <div class="flex items-center justify-between gap-3">
+            <span>{{ appointmentsError() }}</span>
+            <button
+              type="button"
+              (click)="loadAppointments()"
+              class="font-semibold underline"
+            >
+              Retry
+            </button>
+          </div>
+        </div>
+      }
+
       <!-- Calendar View (Pixel-aligned with User Design Screenshots) -->
       <app-appointment-calendar-view
         [appointments]="appointments()"
         [doctors]="doctors()"
+        (visibleDateRangeChange)="onVisibleDateRangeChange($event)"
         (selectAppointment)="openDossier($event)"
         (bookAppointment)="handleBookRequest($event)"
       ></app-appointment-calendar-view>
@@ -46,6 +72,9 @@ import { AppointmentCalendarViewComponent } from "@features/appointments/compone
           class="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in"
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="appointment-dossier-title"
             class="bg-white dark:bg-[#141519] w-full max-w-xl rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl p-6 sm:p-7 space-y-5"
           >
             <!-- 1. Header with Back Button and Close Icon -->
@@ -63,6 +92,7 @@ import { AppointmentCalendarViewComponent } from "@features/appointments/compone
                 </button>
                 <div>
                   <h3
+                    id="appointment-dossier-title"
                     class="text-base sm:text-lg font-bold text-slate-900 dark:text-white"
                   >
                     Appointment Dossier
@@ -81,117 +111,10 @@ import { AppointmentCalendarViewComponent } from "@features/appointments/compone
                 <app-icon name="x" [size]="18"></app-icon>
               </button>
             </div>
-            <!-- 2. Patient Profile & Status Badge -->
-            <div class="flex items-start justify-between gap-3">
-              <div class="flex items-start gap-3">
-                <div
-                  class="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-300 shrink-0"
-                >
-                  <app-icon name="user" [size]="20"></app-icon>
-                </div>
-                <div>
-                  <h4
-                    class="text-base sm:text-lg font-bold text-slate-900 dark:text-white"
-                  >
-                    {{ selectedAppointment()?.patientName }}
-                  </h4>
-                  <span
-                    class="text-xs font-mono text-slate-500 dark:text-slate-400 block"
-                  >
-                    MRN:
-                    {{ selectedAppointment()?.medicalRecordNumber || "N/A" }}
-                  </span>
-                  <span
-                    class="text-xs text-blue-600 dark:text-blue-400 font-medium block mt-0.5"
-                  >
-                    {{
-                      selectedAppointment()?.specialization ||
-                        "Clinical Medicine"
-                    }}
-                  </span>
-                </div>
-              </div>
-              <app-status-badge
-                type="appointment"
-                [status]="selectedAppointment()?.status"
-                size="md"
-              ></app-status-badge>
-            </div>
-            <!-- 3. Scheduled Date & Time Slot Grid -->
-            <div class="grid grid-cols-2 gap-4 pt-1">
-              <div>
-                <span
-                  class="text-xs font-medium text-slate-500 dark:text-slate-400 block mb-1"
-                >
-                  Appointment date
-                </span>
-                <span class="text-sm font-bold text-slate-900 dark:text-white">
-                  {{ formatDate(selectedAppointment()?.appointmentDate) }}
-                </span>
-              </div>
-              <div>
-                <span
-                  class="text-xs font-medium text-slate-500 dark:text-slate-400 block mb-1"
-                >
-                  Time slot
-                </span>
-                <span
-                  class="text-sm font-bold font-mono text-slate-900 dark:text-white"
-                >
-                  {{ formatSlot(selectedAppointment()?.timeSlot) }}
-                </span>
-              </div>
-            </div>
-            <!-- 4. Consulting Doctor (Single Dr. prefix, no duplicate Dr. Dr.) -->
-            <div class="pt-2 border-t border-slate-100 dark:border-slate-800">
-              <span
-                class="text-xs font-medium text-slate-500 dark:text-slate-400 block mb-1"
-              >
-                Consulting doctor
-              </span>
-              <div class="text-sm font-bold text-slate-900 dark:text-white">
-                {{ formatDoctorName(selectedAppointment()?.doctorName) }}
-              </div>
-              <div class="text-xs text-slate-500 dark:text-slate-400">
-                {{
-                  selectedAppointment()?.specialization ||
-                    "Consultant Physician"
-                }}
-              </div>
-            </div>
-            <!-- 5. Reason for Visit -->
-            <div class="pt-2 border-t border-slate-100 dark:border-slate-800">
-              <span
-                class="text-xs font-medium text-slate-500 dark:text-slate-400 block mb-1"
-              >
-                Reason for visit
-              </span>
-              <p class="text-sm text-slate-800 dark:text-slate-200">
-                {{
-                  selectedAppointment()?.reason ||
-                    "Routine Clinical Consultation"
-                }}
-              </p>
-            </div>
-            <!-- 6. Clinical Notes (Explicit "No notes recorded" when empty) -->
-            <div class="pt-2 border-t border-slate-100 dark:border-slate-800">
-              <span
-                class="text-xs font-medium text-slate-500 dark:text-slate-400 block mb-1"
-              >
-                Clinical notes
-              </span>
-              <p
-                [class]="
-                  'text-sm whitespace-pre-wrap ' +
-                  (selectedAppointment()?.notes
-                    ? 'text-slate-700 dark:text-slate-300 italic'
-                    : 'text-slate-400 dark:text-slate-500')
-                "
-              >
-                {{ selectedAppointment()?.notes || "No notes recorded." }}
-              </p>
-            </div>
-            <!-- 7. Predictable Action Area (Edit appointment & Update status) -->
+            <app-appointment-details
+              [appointment]="selectedAppointment()!"
+            ></app-appointment-details>
+
             <div
               class="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-100 dark:border-slate-800"
             >
@@ -268,12 +191,18 @@ export class AppointmentCalendarPageComponent implements OnInit {
   private appointmentService = inject(AppointmentService);
   private doctorService = inject(DoctorService);
   private authService = inject(AuthService);
-  private settingsService = inject(SettingsService);
+  private route = inject(ActivatedRoute);
+  private destroyRef = inject(DestroyRef);
+  private currentDateRange: AppointmentCalendarRange | null = null;
+  private hasLoadedCalendarRange = false;
+  private requestedAppointmentId: number | null = null;
+  private appointmentLookupInProgressId: number | null = null;
 
   readonly AppointmentStatus = AppointmentStatus;
 
   readonly isPatient = this.authService.isPatient;
   readonly appointments = signal<AppointmentDto[]>([]);
+  readonly appointmentsError = signal<string | null>(null);
   readonly doctors = signal<DoctorDto[]>([]);
   readonly isLoading = signal(false);
 
@@ -285,23 +214,88 @@ export class AppointmentCalendarPageComponent implements OnInit {
   preselectedDate?: string;
 
   ngOnInit(): void {
-    this.loadAppointments();
+    this.route.queryParamMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((params) => {
+        const appointmentId = Number(params.get("appointmentId"));
+        this.requestedAppointmentId =
+          Number.isSafeInteger(appointmentId) && appointmentId > 0
+            ? appointmentId
+            : null;
+        this.selectRequestedAppointment(this.appointments());
+      });
+
     this.doctorService.getDoctors().subscribe({
       next: (docs) => this.doctors.set(docs || []),
       error: (err) => console.error("Failed to load doctors:", err),
     });
   }
 
-  loadAppointments(): void {
+  onVisibleDateRangeChange(range: AppointmentCalendarRange): void {
+    if (
+      this.currentDateRange &&
+      this.currentDateRange.startDate === range.startDate &&
+      this.currentDateRange.endDate === range.endDate
+    ) {
+      return;
+    }
+
+    this.currentDateRange = range;
+    this.loadAppointments(range);
+  }
+
+  loadAppointments(range = this.currentDateRange): void {
+    if (!range) return;
+
+    this.currentDateRange = range;
     this.isLoading.set(true);
-    this.appointmentService.getAppointments().subscribe({
+    this.appointmentsError.set(null);
+    this.appointmentService.getCalendarAppointments(range).subscribe({
       next: (data) => {
-        this.appointments.set(data || []);
+        this.appointments.set(data);
+        this.hasLoadedCalendarRange = true;
+        this.selectRequestedAppointment(data);
         this.isLoading.set(false);
       },
       error: (err) => {
         console.error("Failed to load appointments:", err);
+        this.appointmentsError.set(
+          "Unable to load appointments for this calendar range. Please retry.",
+        );
         this.isLoading.set(false);
+      },
+    });
+  }
+
+  private selectRequestedAppointment(appointments: AppointmentDto[]): void {
+    const appointmentId = this.requestedAppointmentId;
+    if (!appointmentId || !this.hasLoadedCalendarRange) return;
+
+    const appointment = appointments.find(
+      (item) => item.appointmentId === appointmentId,
+    );
+    if (appointment) {
+      this.openDossier(appointment);
+      this.requestedAppointmentId = null;
+      return;
+    }
+
+    if (this.appointmentLookupInProgressId === appointmentId) return;
+    this.appointmentLookupInProgressId = appointmentId;
+    this.appointmentService.getAppointmentById(appointmentId).subscribe({
+      next: (appointmentDetails) => {
+        this.appointmentLookupInProgressId = null;
+        if (this.requestedAppointmentId === appointmentId) {
+          this.openDossier(appointmentDetails);
+          this.requestedAppointmentId = null;
+        }
+      },
+      error: (err) => {
+        this.appointmentLookupInProgressId = null;
+        if (this.requestedAppointmentId === appointmentId) {
+          this.requestedAppointmentId = null;
+          console.error("Failed to load requested appointment:", err);
+        }
       },
     });
   }
@@ -319,6 +313,13 @@ export class AppointmentCalendarPageComponent implements OnInit {
   closeDossier(): void {
     this.showStatusMenu.set(false);
     this.selectedAppointment.set(null);
+  }
+
+  @HostListener("document:keydown.escape")
+  closeDossierOnEscape(): void {
+    if (this.selectedAppointment()) {
+      this.closeDossier();
+    }
   }
 
   onEditAppointment(apt: AppointmentDto): void {
@@ -368,28 +369,5 @@ export class AppointmentCalendarPageComponent implements OnInit {
     this.isBookingModalOpen.set(false);
     this.preselectedDoctorId = undefined;
     this.preselectedDate = undefined;
-  }
-
-  formatDoctorName(name?: string): string {
-    if (!name) return "Unknown Doctor";
-    const clean = name.trim().replace(/^(Dr\.?\s*)+/i, "");
-    return `Dr. ${clean}`;
-  }
-
-  formatDate(val?: string | Date): string {
-    if (!val) return "";
-    return formatDateByPattern(
-      val,
-      this.settingsService.dateFormat(),
-      this.settingsService.timeZone(),
-    );
-  }
-
-  formatSlot(val?: string): string {
-    return formatTimeSlot(
-      val,
-      this.settingsService.timeFormat(),
-      this.settingsService.timeZone(),
-    );
   }
 }

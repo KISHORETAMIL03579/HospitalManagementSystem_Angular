@@ -66,6 +66,22 @@ public class AppointmentService : IAppointmentService
         };
     }
 
+    public async Task<IEnumerable<AppointmentDto>> GetAppointmentsInRangeAsync(
+        DateTime startDate,
+        DateTime endDate,
+        int? patientId = null,
+        int? doctorId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var appointments = await _appointmentRepository.GetInRangeAsync(
+            startDate.Date,
+            endDate.Date,
+            patientId,
+            doctorId,
+            cancellationToken);
+        return appointments.Select(MapToDto);
+    }
+
     public async Task<IEnumerable<AppointmentDto>> GetAppointmentsForUserAsync(int userId, CancellationToken cancellationToken = default)
     {
         var appointments = await _appointmentRepository.GetForUserAsync(userId, cancellationToken);

@@ -474,10 +474,12 @@ type SettingsTab =
                 <!-- Date Format -->
                 <div>
                   <label
+                    for="clinical-date-format"
                     class="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5"
                     >Clinical Date Format Standard</label
                   >
                   <select
+                    id="clinical-date-format"
                     [ngModel]="settings().dateFormat"
                     (ngModelChange)="updateSetting('dateFormat', $event)"
                     class="w-full px-3.5 py-2.5 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 text-slate-900 dark:text-white cursor-pointer font-medium focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -499,6 +501,7 @@ type SettingsTab =
                 <div class="relative">
                   <div class="flex items-center justify-between mb-1.5">
                     <label
+                      id="timezone-label"
                       class="font-semibold text-slate-700 dark:text-slate-300"
                     >
                       Hospital Timezone
@@ -513,6 +516,10 @@ type SettingsTab =
                   <button
                     type="button"
                     (click)="isTzDropdownOpen.set(!isTzDropdownOpen())"
+                    aria-haspopup="listbox"
+                    aria-controls="timezone-options"
+                    [attr.aria-labelledby]="'timezone-label'"
+                    [attr.aria-expanded]="isTzDropdownOpen()"
                     class="w-full flex items-center justify-between px-3.5 py-2.5 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 text-slate-900 dark:text-white cursor-pointer hover:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all text-xs shadow-2xs"
                   >
                     <div class="flex items-center gap-2.5 truncate">
@@ -569,6 +576,8 @@ type SettingsTab =
                       </div>
                       <!-- Scrollable Option List -->
                       <div
+                        id="timezone-options"
+                        role="listbox"
                         class="max-h-60 overflow-y-auto p-1.5 space-y-0.5 text-xs"
                       >
                         @if (filteredTimezones().length === 0) {
@@ -580,6 +589,8 @@ type SettingsTab =
                           <button
                             type="button"
                             (click)="selectTimezone(tz.id)"
+                            role="option"
+                            [attr.aria-selected]="tz.id === settings().timeZone"
                             [class]="
                               'w-full flex items-center justify-between px-3 py-2 rounded-xl text-left cursor-pointer transition ' +
                               (tz.id === settings().timeZone

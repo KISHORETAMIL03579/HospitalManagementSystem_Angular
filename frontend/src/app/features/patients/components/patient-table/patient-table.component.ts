@@ -438,12 +438,14 @@ export class PatientTableComponent implements OnInit {
     const field = this.sortField();
     const order = this.sortOrder();
 
-    return list.sort((a: any, b: any) => {
-      const valA = a[field] ?? "";
-      const valB = b[field] ?? "";
-      if (valA < valB) return order === "asc" ? -1 : 1;
-      if (valA > valB) return order === "asc" ? 1 : -1;
-      return 0;
+    return list.sort((a, b) => {
+      const valueA = a[field] ?? "";
+      const valueB = b[field] ?? "";
+      const comparison =
+        typeof valueA === "number" && typeof valueB === "number"
+          ? valueA - valueB
+          : String(valueA).localeCompare(String(valueB));
+      return order === "asc" ? comparison : -comparison;
     });
   });
 

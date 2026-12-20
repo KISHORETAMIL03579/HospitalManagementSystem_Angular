@@ -1,38 +1,7 @@
 import { inject } from "@angular/core";
 import { CanActivateFn, Router, ActivatedRouteSnapshot } from "@angular/router";
 import { AuthService } from "../services/auth.service";
-import { UserRole } from "../models/auth.models";
-
-export const normalizeRoleToLevel = (
-  roleOrLevel: UserRole | string | number | undefined,
-): number => {
-  if (roleOrLevel === undefined || roleOrLevel === null) return 0;
-  if (typeof roleOrLevel === "number") return roleOrLevel;
-  const str = String(roleOrLevel)
-    .toLowerCase()
-    .replace(/[\s_-]/g, "");
-  switch (str) {
-    case "admin":
-      return UserRole.Admin;
-    case "hospitalmanager":
-      return UserRole.HospitalManager;
-    case "doctor":
-      return UserRole.Doctor;
-    case "pharmacist":
-      return UserRole.Pharmacist;
-    case "labtechnician":
-    case "labtech":
-      return UserRole.LabTechnician;
-    case "nurse":
-      return UserRole.Nurse;
-    case "receptionist":
-      return UserRole.Receptionist;
-    case "patient":
-      return UserRole.Patient;
-    default:
-      return Number(str) || 0;
-  }
-};
+import { UserRole, normalizeRoleToLevel } from "../models/auth.models";
 
 export const STAFF_ROLES = [
   UserRole.Admin,

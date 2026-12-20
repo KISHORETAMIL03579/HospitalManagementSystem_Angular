@@ -3,6 +3,7 @@ import { HttpClient, HttpParams } from "@angular/common/http";
 import { Observable } from "rxjs";
 import {
   AppointmentDto,
+  AppointmentCalendarRange,
   AppointmentPageQuery,
   AppointmentStatus,
   CreateAppointmentRequest,
@@ -57,6 +58,23 @@ export class AppointmentService {
 
     return this.http.get<PagedAppointmentsResponse>(
       `${this.baseUrl}/appointments/paged`,
+      { params },
+    );
+  }
+
+  getCalendarAppointments(
+    range: AppointmentCalendarRange,
+    doctorId?: number,
+  ): Observable<AppointmentDto[]> {
+    let params = new HttpParams()
+      .set("startDate", range.startDate)
+      .set("endDate", range.endDate);
+    if (doctorId !== undefined) {
+      params = params.set("doctorId", doctorId.toString());
+    }
+
+    return this.http.get<AppointmentDto[]>(
+      `${this.baseUrl}/appointments/calendar`,
       { params },
     );
   }

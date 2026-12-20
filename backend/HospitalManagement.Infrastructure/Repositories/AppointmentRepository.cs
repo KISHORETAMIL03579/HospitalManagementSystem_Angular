@@ -144,6 +144,39 @@ public class AppointmentRepository : IAppointmentRepository
         return (items, totalCount);
     }
 
+    public async Task<IEnumerable<Appointment>> GetInRangeAsync(
+        DateTime startDate,
+        DateTime endDate,
+        int? patientId = null,
+        int? doctorId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var query = _context.Appointments
+            .Include(a => a.Patient)
+            .Include(a => a.Doctor)
+                .ThenInclude(d => d.Department)
+            .AsNoTracking()
+            .Where(a => a.IsActive
+                && a.AppointmentDate >= startDate
+                && a.AppointmentDate < endDate);
+
+        if (patientId.HasValue)
+        {
+            query = query.Where(a => a.PatientId == patientId.Value);
+        }
+
+        if (doctorId.HasValue)
+        {
+            query = query.Where(a => a.DoctorId == doctorId.Value);
+        }
+
+        return await query
+            .OrderBy(a => a.AppointmentDate)
+            .ThenBy(a => a.TimeSlot)
+            .ThenBy(a => a.AppointmentId)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<IEnumerable<Appointment>> GetForUserAsync(int userId, CancellationToken cancellationToken = default)
     {
         var user = await _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.UserId == userId, cancellationToken);

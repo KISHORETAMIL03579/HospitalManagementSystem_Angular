@@ -1,6 +1,6 @@
 import { TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
-import { ActivatedRoute } from "@angular/router";
+import { ActivatedRoute, Router } from "@angular/router";
 import { Observable, of, throwError } from "rxjs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -14,8 +14,6 @@ import { ConfirmDialogService } from "@shared/services/confirm-dialog.service";
 import { DoctorService } from "@core/services/doctor.service";
 import { PatientService } from "@core/services/patient.service";
 import { SettingsService } from "@core/services/settings.service";
-import { AppointmentCalendarViewComponent } from "@features/appointments/components/appointment-calendar-view/appointment-calendar-view.component";
-import { BookingModalComponent } from "@features/appointments/components/booking-modal/booking-modal.component";
 import { AppointmentListPageComponent } from "./appointment-list-page.component";
 
 function createFixture(
@@ -26,7 +24,8 @@ function createFixture(
     totalCount: 0,
     totalPages: 0,
   }),
-  view = "calendar",
+  view = "table",
+  extraQueryParams: Record<string, string> = {},
 ) {
   const appointmentService = {
     getAppointments: vi.fn(() => of([])),
@@ -39,7 +38,11 @@ function createFixture(
     providers: [
       {
         provide: ActivatedRoute,
-        useValue: { queryParams: of({ view }) },
+        useValue: { queryParams: of({ view, ...extraQueryParams }) },
+      },
+      {
+        provide: Router,
+        useValue: { navigate: vi.fn().mockResolvedValue(true) },
       },
       { provide: AppointmentService, useValue: appointmentService },
       {
@@ -83,7 +86,11 @@ function createFixture(
 
   const fixture = TestBed.createComponent(AppointmentListPageComponent);
   fixture.detectChanges();
-  return { fixture, appointmentService };
+  return {
+    fixture,
+    appointmentService,
+    router: TestBed.inject(Router),
+  };
 }
 
 afterEach(() => {
@@ -91,35 +98,30 @@ afterEach(() => {
 });
 
 describe("AppointmentListPageComponent", () => {
-  it("renders the table and calendar view switcher", () => {
-    const { fixture } = createFixture(undefined, "table");
+  it("keeps the appointments page table-focused and retains booking action", () => {
+    const { fixture } = createFixture();
     const buttonLabels = fixture.debugElement
       .queryAll(By.css("button"))
       .map((button) => button.nativeElement.textContent.trim());
 
-    expect(buttonLabels).toContain("Table");
-    expect(buttonLabels).toContain("Calendar");
+    expect(buttonLabels).toContain("Book Appointment");
+    expect(buttonLabels).not.toContain("Calendar");
   });
 
-  it("passes calendar date and doctor selections to the booking modal", () => {
-    const { fixture } = createFixture();
-    const page = fixture.componentInstance;
-    const calendar = fixture.debugElement.query(
-      By.directive(AppointmentCalendarViewComponent),
-    ).componentInstance as AppointmentCalendarViewComponent;
+  it("redirects legacy calendar query links and preserves appointmentId", () => {
+    const { router, appointmentService } = createFixture(
+      undefined,
+      "calendar",
+      {
+        appointmentId: "12",
+      },
+    );
 
-    calendar.bookAppointment.emit({
-      date: "2026-12-24",
-      doctorId: 42,
+    expect(router.navigate).toHaveBeenCalledWith(["/calendar"], {
+      queryParams: { appointmentId: "12" },
+      replaceUrl: true,
     });
-    fixture.detectChanges();
-
-    const bookingModal = fixture.debugElement.query(
-      By.directive(BookingModalComponent),
-    ).componentInstance as BookingModalComponent;
-    expect(page.isBookingModalOpen()).toBe(true);
-    expect(bookingModal.preselectedDate).toBe("2026-12-24");
-    expect(bookingModal.preselectedDoctorId).toBe(42);
+    expect(appointmentService.getAppointmentsPage).not.toHaveBeenCalled();
   });
 
   it("debounces repeated table search and status changes", async () => {
@@ -175,7 +177,7 @@ describe("AppointmentListPageComponent", () => {
     const page = fixture.componentInstance;
     page.selectedStatusFilter = "Confirmed";
 
-    expect(page.paginatedAppointments()).toEqual([appointment]);
+    expect(page.allAppointments()).toEqual([appointment]);
   });
 
   it("exposes a retryable error instead of presenting a failed request as empty", () => {

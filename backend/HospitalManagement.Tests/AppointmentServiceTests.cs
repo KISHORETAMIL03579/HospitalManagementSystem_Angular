@@ -152,4 +152,61 @@ public class AppointmentServiceTests
         Assert.Equal(3, result.TotalPages);
         Assert.Equal("Alice Smith", Assert.Single(result.Items).PatientName);
     }
+
+    [Fact]
+    public async Task GetAppointmentsInRangeAsync_NormalizesDatesAndMapsAppointments()
+    {
+        var startDate = new DateTime(2026, 12, 6, 15, 30, 0);
+        var endDate = new DateTime(2026, 12, 13, 9, 0, 0);
+        var appointment = new Appointment
+        {
+            AppointmentId = 12,
+            PatientId = 3,
+            Patient = new Patient
+            {
+                PatientId = 3,
+                FirstName = "Alice",
+                LastName = "Smith",
+                MedicalRecordNumber = "MRN-003"
+            },
+            DoctorId = 5,
+            Doctor = new Doctor
+            {
+                DoctorId = 5,
+                FirstName = "Taylor",
+                LastName = "Jones",
+                Specialization = "Cardiology"
+            },
+            AppointmentDate = startDate.Date,
+            TimeSlot = TimeSpan.FromHours(9),
+            Status = AppointmentStatus.Confirmed,
+            Reason = "Follow-up"
+        };
+
+        _repositoryMock
+            .Setup(r => r.GetInRangeAsync(
+                startDate.Date,
+                endDate.Date,
+                3,
+                5,
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new[] { appointment });
+
+        var result = await _appointmentService.GetAppointmentsInRangeAsync(
+            startDate,
+            endDate,
+            3,
+            5,
+            TestContext.Current.CancellationToken);
+
+        var mappedAppointment = Assert.Single(result);
+        Assert.Equal(12, mappedAppointment.AppointmentId);
+        Assert.Equal("Alice Smith", mappedAppointment.PatientName);
+        _repositoryMock.Verify(r => r.GetInRangeAsync(
+            startDate.Date,
+            endDate.Date,
+            3,
+            5,
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
 }

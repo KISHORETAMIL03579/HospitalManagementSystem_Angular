@@ -17,6 +17,12 @@ public interface IAppointmentService
         int page,
         int pageSize,
         CancellationToken cancellationToken = default);
+    Task<IEnumerable<AppointmentDto>> GetAppointmentsInRangeAsync(
+        DateTime startDate,
+        DateTime endDate,
+        int? patientId = null,
+        int? doctorId = null,
+        CancellationToken cancellationToken = default);
     Task<IEnumerable<AppointmentDto>> GetAppointmentsForUserAsync(int userId, CancellationToken cancellationToken = default);
     Task<int?> GetPatientIdForUserAsync(int userId, CancellationToken cancellationToken = default);
     Task<AppointmentDto?> GetAppointmentByIdAsync(int appointmentId, CancellationToken cancellationToken = default);

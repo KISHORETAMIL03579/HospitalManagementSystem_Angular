@@ -6,7 +6,6 @@
     "ng": "ng",
     "start": "ng serve --port 5173 --ssl",
     "dev": "ng serve --port 5173 --ssl",
-    "start:ssl": "ng serve --port 5173 --ssl",
     "build": "ng build",
     "test": "ng test --watch=false",
     "watch": "ng build --watch --configuration development",

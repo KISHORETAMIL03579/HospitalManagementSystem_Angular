@@ -9,6 +9,61 @@ export enum UserRole {
   Patient = 20,
 }
 
+const ROLE_LEVELS: Record<string, UserRole> = {
+  admin: UserRole.Admin,
+  hospitalmanager: UserRole.HospitalManager,
+  doctor: UserRole.Doctor,
+  pharmacist: UserRole.Pharmacist,
+  labtechnician: UserRole.LabTechnician,
+  labtech: UserRole.LabTechnician,
+  nurse: UserRole.Nurse,
+  receptionist: UserRole.Receptionist,
+  patient: UserRole.Patient,
+};
+
+const ROLE_NAMES_BY_LEVEL: Record<number, string> = {
+  [UserRole.Admin]: "admin",
+  [UserRole.HospitalManager]: "hospitalmanager",
+  [UserRole.Doctor]: "doctor",
+  [UserRole.Pharmacist]: "pharmacist",
+  [UserRole.LabTechnician]: "labtechnician",
+  [UserRole.Nurse]: "nurse",
+  [UserRole.Receptionist]: "receptionist",
+  [UserRole.Patient]: "patient",
+};
+
+export function normalizeRoleName(
+  roleOrLevel: UserRole | string | number | null | undefined,
+): string {
+  if (roleOrLevel === null || roleOrLevel === undefined) return "";
+  if (typeof roleOrLevel === "number") {
+    return ROLE_NAMES_BY_LEVEL[roleOrLevel] ?? "";
+  }
+
+  const normalized = String(roleOrLevel)
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_-]/g, "");
+  if (/^\d+$/.test(normalized)) {
+    return ROLE_NAMES_BY_LEVEL[Number(normalized)] ?? "";
+  }
+
+  return ROLE_LEVELS[normalized] === undefined
+    ? ""
+    : normalized === "labtech"
+      ? "labtechnician"
+      : normalized;
+}
+
+export function normalizeRoleToLevel(
+  roleOrLevel: UserRole | string | number | null | undefined,
+): number {
+  const normalizedRole = normalizeRoleName(roleOrLevel);
+  if (normalizedRole) return ROLE_LEVELS[normalizedRole];
+  if (roleOrLevel === null || roleOrLevel === undefined) return 0;
+  return Number(String(roleOrLevel).trim()) || 0;
+}
+
 export interface RoleDto {
   roleId: number;
   name: string;

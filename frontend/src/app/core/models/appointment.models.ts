@@ -56,6 +56,11 @@ export interface AppointmentPageQuery {
   pageSize: number;
 }
 
+export interface AppointmentCalendarRange {
+  startDate: string;
+  endDate: string;
+}
+
 export interface PagedAppointmentsResponse {
   items: AppointmentDto[];
   page: number;

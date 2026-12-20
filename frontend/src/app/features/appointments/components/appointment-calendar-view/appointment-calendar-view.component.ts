@@ -5,12 +5,14 @@ import {
   EventEmitter,
   signal,
   computed,
+  effect,
   inject,
 } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { DateTime } from "luxon";
 import {
   AppointmentDto,
+  AppointmentCalendarRange,
   AppointmentBookingRequest,
   AppointmentStatus,
 } from "@core/models/appointment.models";
@@ -888,8 +890,14 @@ export class AppointmentCalendarViewComponent {
 
   @Output() selectAppointment = new EventEmitter<AppointmentDto>();
   @Output() bookAppointment = new EventEmitter<AppointmentBookingRequest>();
+  @Output() visibleDateRangeChange =
+    new EventEmitter<AppointmentCalendarRange>();
 
   private settingsService = inject(SettingsService);
+
+  constructor() {
+    effect(() => this.visibleDateRangeChange.emit(this.visibleDateRange()));
+  }
 
   readonly weekDayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   readonly activeDate = signal<DateTime>(DateTime.now());
@@ -903,6 +911,32 @@ export class AppointmentCalendarViewComponent {
   readonly selectedStatus = signal<string>("ALL");
 
   readonly activeJsDate = computed(() => this.activeDate().toJSDate());
+  readonly visibleDateRange = computed<AppointmentCalendarRange>(() => {
+    const active = this.activeDate();
+    const granularity = this.granularity();
+    let start: DateTime;
+    let end: DateTime;
+
+    if (granularity === "month") {
+      const firstOfMonth = active.startOf("month");
+      const sundayOffset = firstOfMonth.weekday % 7;
+      start = firstOfMonth.minus({ days: sundayOffset });
+      const gridDays =
+        Math.ceil((sundayOffset + active.endOf("month").day) / 7) * 7;
+      end = start.plus({ days: gridDays });
+    } else if (granularity === "week") {
+      start = active.startOf("day").minus({ days: active.weekday % 7 });
+      end = start.plus({ days: 7 });
+    } else {
+      start = active.startOf("day");
+      end = start.plus({ days: 1 });
+    }
+
+    return {
+      startDate: start.toISODate()!,
+      endDate: end.toISODate()!,
+    };
+  });
 
   readonly hasActiveFilters = computed(() => {
     return this.selectedDoctorId() !== "ALL" || this.selectedStatus() !== "ALL";

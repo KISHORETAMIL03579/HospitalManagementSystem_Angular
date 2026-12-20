@@ -4,7 +4,7 @@ import { Router, RouterModule, NavigationEnd } from "@angular/router";
 import { filter } from "rxjs";
 import { AuthService } from "@core/services/auth.service";
 import { SettingsService } from "@core/services/settings.service";
-import { formatRoleDisplay } from "@core/models/auth.models";
+import { formatRoleDisplay, normalizeRoleName } from "@core/models/auth.models";
 import { IconComponent } from "@shared/components/icon/icon.component";
 import { NotificationBellComponent } from "./notification-bell/notification-bell.component";
 import {
@@ -143,38 +143,6 @@ const ROUTE_LABELS: Record<string, string> = {
   "/notifications": "Notifications",
   "/settings": "Settings",
 };
-
-function normalizeRole(
-  role?: string | null,
-  roleLevel?: number | string | null,
-): string {
-  const normalized = role?.trim().toLowerCase() ?? "";
-  const aliases: Record<string, string> = {
-    "hospital manager": "hospitalmanager",
-    hospital_manager: "hospitalmanager",
-    "lab technician": "labtechnician",
-    labtech: "labtechnician",
-    lab_technician: "labtechnician",
-    "100": "admin",
-    "90": "hospitalmanager",
-    "80": "doctor",
-    "75": "pharmacist",
-    "70": "labtechnician",
-    "60": "nurse",
-    "40": "receptionist",
-    "20": "patient",
-  };
-
-  if (aliases[normalized]) return aliases[normalized];
-
-  const cleaned = normalized.replace(/[\s_-]/g, "");
-  if (cleaned && !/^\d+$/.test(cleaned)) return cleaned;
-
-  const levelKey = String(roleLevel ?? "")
-    .trim()
-    .toLowerCase();
-  return aliases[levelKey] ?? cleaned;
-}
 
 @Component({
   selector: "app-layout",
@@ -507,10 +475,10 @@ export class AppLayoutComponent {
   constructor() {
     this.router.events
       .pipe(
-        filter((e) => e instanceof NavigationEnd),
+        filter((e): e is NavigationEnd => e instanceof NavigationEnd),
         takeUntilDestroyed(),
       )
-      .subscribe((e: any) => {
+      .subscribe((e) => {
         this.currentUrl.set(e.urlAfterRedirects || e.url);
         if (this.currentUrl().startsWith("/admin")) {
           this.isAdminDropdownOpen.set(true);
@@ -527,7 +495,7 @@ export class AppLayoutComponent {
 
   readonly userRole = computed(() => {
     const user = this.currentUser();
-    return normalizeRole(user?.roleName, user?.role);
+    return normalizeRoleName(user?.roleName) || normalizeRoleName(user?.role);
   });
 
   readonly visibleNavItems = computed(() => {

@@ -146,6 +146,68 @@ public class AuthorizationAuditTests
     }
 
     [Fact]
+    public async Task AppointmentsController_GetCalendarAppointments_PatientRoleScopesRangeToOwnPatient()
+    {
+        var claims = new[]
+        {
+            new Claim(ClaimTypes.NameIdentifier, "5"),
+            new Claim(ClaimTypes.Role, "Patient")
+        };
+        var httpContext = new DefaultHttpContext();
+        httpContext.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "TestAuth"));
+        _appointmentsController.ControllerContext = new ControllerContext { HttpContext = httpContext };
+        var startDate = new DateTime(2026, 12, 6);
+        var endDate = new DateTime(2026, 12, 13);
+
+        _appointmentServiceMock.Setup(s => s.GetPatientIdForUserAsync(5, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(3);
+        _appointmentServiceMock.Setup(s => s.GetAppointmentsInRangeAsync(
+                startDate,
+                endDate,
+                3,
+                7,
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Array.Empty<HospitalManagement.Application.Appointments.DTOs.AppointmentDto>());
+
+        var result = await _appointmentsController.GetCalendarAppointments(
+            startDate,
+            endDate,
+            7,
+            CancellationToken.None);
+
+        Assert.IsType<OkObjectResult>(result);
+        _appointmentServiceMock.Verify(s => s.GetAppointmentsInRangeAsync(
+            startDate,
+            endDate,
+            3,
+            7,
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task AppointmentsController_GetCalendarAppointments_RejectsRangeOver42Days()
+    {
+        var claims = new[] { new Claim(ClaimTypes.Role, "Admin") };
+        var httpContext = new DefaultHttpContext();
+        httpContext.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "TestAuth"));
+        _appointmentsController.ControllerContext = new ControllerContext { HttpContext = httpContext };
+
+        var result = await _appointmentsController.GetCalendarAppointments(
+            new DateTime(2026, 12, 1),
+            new DateTime(2027, 1, 13),
+            null,
+            CancellationToken.None);
+
+        Assert.IsType<BadRequestObjectResult>(result);
+        _appointmentServiceMock.Verify(s => s.GetAppointmentsInRangeAsync(
+            It.IsAny<DateTime>(),
+            It.IsAny<DateTime>(),
+            It.IsAny<int?>(),
+            It.IsAny<int?>(),
+            It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
     public async Task AppointmentsController_GetAppointmentById_PatientRole_OtherPatient_ReturnsForbidden()
     {
         var claims = new[]

@@ -312,6 +312,7 @@ type LoginStatusType =
               <form (ngSubmit)="onLoginSubmit()" class="space-y-4">
                 <div>
                   <label
+                    for="login-username"
                     class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
                   >
                     Username or Work Email
@@ -323,6 +324,7 @@ type LoginStatusType =
                       className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
                     ></app-icon>
                     <input
+                      id="login-username"
                       type="text"
                       required
                       [(ngModel)]="loginUsername"
@@ -335,6 +337,7 @@ type LoginStatusType =
 
                 <div>
                   <label
+                    for="login-password"
                     class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
                   >
                     Password
@@ -346,6 +349,7 @@ type LoginStatusType =
                       className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
                     ></app-icon>
                     <input
+                      id="login-password"
                       [type]="showPassword() ? 'text' : 'password'"
                       required
                       [(ngModel)]="loginPassword"
@@ -356,6 +360,9 @@ type LoginStatusType =
                     <button
                       type="button"
                       (click)="showPassword.set(!showPassword())"
+                      [attr.aria-label]="
+                        showPassword() ? 'Hide password' : 'Show password'
+                      "
                       class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
                     >
                       <app-icon
@@ -451,11 +458,13 @@ type LoginStatusType =
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label
+                      for="registration-full-name"
                       class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
                     >
                       Full Name *
                     </label>
                     <input
+                      id="registration-full-name"
                       type="text"
                       required
                       placeholder="Dr. Sarah Jenkins"
@@ -467,11 +476,13 @@ type LoginStatusType =
 
                   <div>
                     <label
+                      for="registration-username"
                       class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
                     >
                       Username *
                     </label>
                     <input
+                      id="registration-username"
                       type="text"
                       required
                       placeholder="sjenkins"
@@ -485,11 +496,13 @@ type LoginStatusType =
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label
+                      for="registration-email"
                       class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
                     >
                       Work Email *
                     </label>
                     <input
+                      id="registration-email"
                       type="email"
                       required
                       placeholder="sarah@hospital.com"
@@ -501,11 +514,13 @@ type LoginStatusType =
 
                   <div>
                     <label
+                      for="registration-employee-id"
                       class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
                     >
                       Employee ID
                     </label>
                     <input
+                      id="registration-employee-id"
                       type="text"
                       placeholder="EMP-00125"
                       [(ngModel)]="regData.employeeId"
@@ -517,11 +532,13 @@ type LoginStatusType =
 
                 <div>
                   <label
+                    for="registration-invitation-code"
                     class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
                   >
                     Invitation / Authorization Code *
                   </label>
                   <input
+                    id="registration-invitation-code"
                     type="text"
                     required
                     placeholder="Enter administrator invitation code (e.g. INV-ADMIN-2026)"
@@ -538,12 +555,14 @@ type LoginStatusType =
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label
+                      for="registration-password"
                       class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
                     >
                       Password *
                     </label>
                     <div class="relative">
                       <input
+                        id="registration-password"
                         [type]="showRegPassword() ? 'text' : 'password'"
                         required
                         placeholder="••••••••"
@@ -554,6 +573,9 @@ type LoginStatusType =
                       <button
                         type="button"
                         (click)="showRegPassword.set(!showRegPassword())"
+                        [attr.aria-label]="
+                          showRegPassword() ? 'Hide password' : 'Show password'
+                        "
                         class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
                       >
                         <app-icon
@@ -566,12 +588,14 @@ type LoginStatusType =
 
                   <div>
                     <label
+                      for="registration-confirm-password"
                       class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
                     >
                       Confirm Password *
                     </label>
                     <div class="relative">
                       <input
+                        id="registration-confirm-password"
                         [type]="showRegConfirmPassword() ? 'text' : 'password'"
                         required
                         placeholder="••••••••"
@@ -583,6 +607,11 @@ type LoginStatusType =
                         type="button"
                         (click)="
                           showRegConfirmPassword.set(!showRegConfirmPassword())
+                        "
+                        [attr.aria-label]="
+                          showRegConfirmPassword()
+                            ? 'Hide confirm password'
+                            : 'Show confirm password'
                         "
                         class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
                       >
@@ -654,6 +683,9 @@ type LoginStatusType =
           class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in duration-200"
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="forgot-password-title"
             class="bg-white dark:bg-slate-900 rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4 border border-slate-200 dark:border-slate-800"
           >
             <div
@@ -666,6 +698,7 @@ type LoginStatusType =
                   Account Recovery Workflow
                 </span>
                 <h2
+                  id="forgot-password-title"
                   class="text-xl font-bold text-slate-800 dark:text-white flex items-center gap-2 mt-0.5"
                 >
                   <app-icon
@@ -745,6 +778,7 @@ type LoginStatusType =
 
                 <div>
                   <label
+                    for="forgot-email"
                     class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
                   >
                     Registered Work Email *
@@ -756,6 +790,7 @@ type LoginStatusType =
                       className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
                     ></app-icon>
                     <input
+                      id="forgot-email"
                       type="email"
                       required
                       placeholder="e.g. sarah@hospital.com"

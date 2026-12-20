@@ -120,6 +120,62 @@ public class AppointmentsController : ControllerBase
     }
 
     /// <summary>
+    /// Get appointments for a bounded calendar date range.
+    /// </summary>
+    [HttpGet("calendar")]
+    [ProducesResponseType(typeof(IEnumerable<AppointmentDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> GetCalendarAppointments(
+        [FromQuery] DateTime startDate,
+        [FromQuery] DateTime endDate,
+        [FromQuery] int? doctorId,
+        CancellationToken cancellationToken = default)
+    {
+        var rangeStart = startDate.Date;
+        var rangeEnd = endDate.Date;
+        var rangeDays = (rangeEnd - rangeStart).Days;
+        if (rangeDays < 1 || rangeDays > 42)
+        {
+            return BadRequest(new
+            {
+                message = "Calendar date range must be between 1 and 42 days, with an exclusive end date."
+            });
+        }
+
+        var isStaff = User.IsInRole("Admin") || User.IsInRole("HospitalManager") ||
+                      User.IsInRole("Doctor") || User.IsInRole("Nurse") ||
+                      User.IsInRole("Receptionist") || User.IsInRole("Pharmacist") ||
+                      User.IsInRole("LabTechnician");
+
+        int? patientId = null;
+        if (!isStaff)
+        {
+            var userIdClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+                ?? User.FindFirst("sub")?.Value;
+            if (!int.TryParse(userIdClaim, out var userId))
+            {
+                return Forbid();
+            }
+
+            patientId = await _appointmentService.GetPatientIdForUserAsync(
+                userId,
+                cancellationToken);
+            if (!patientId.HasValue)
+            {
+                return Ok(Array.Empty<AppointmentDto>());
+            }
+        }
+
+        var appointments = await _appointmentService.GetAppointmentsInRangeAsync(
+            rangeStart,
+            rangeEnd,
+            patientId,
+            doctorId,
+            cancellationToken);
+        return Ok(appointments);
+    }
+
+    /// <summary>
     /// Get appointments scoped to the authenticated patient/user (record-level security)
     /// </summary>
     [HttpGet("my-appointments")]

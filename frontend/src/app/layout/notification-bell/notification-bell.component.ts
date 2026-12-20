@@ -8,7 +8,10 @@ import {
 import { Router, RouterModule } from "@angular/router";
 import { NotificationService } from "../../core/services/notification.service";
 import { IconComponent } from "../../shared/components/icon/icon.component";
-import { NotificationCategory } from "../../core/models/notification.models";
+import {
+  NotificationCategory,
+  NotificationItem,
+} from "../../core/models/notification.models";
 
 @Component({
   selector: "app-notification-bell",
@@ -231,7 +234,7 @@ export class NotificationBellComponent {
     this.notificationService.markAllAsRead();
   }
 
-  onNotificationClick(n: any) {
+  onNotificationClick(n: NotificationItem): void {
     this.notificationService.markAsRead(n.id);
     if (n.actionUrl) {
       this.closeDropdown();
